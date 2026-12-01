@@ -20,6 +20,9 @@ function setup() {
   importIMG = select('#importIMG');
   importIMG.mousePressed(importImg);
 
+  // Clear wipes the trail (the canvas stays transparent, so Export gives a PNG without background)
+  select('#clearBtn').mousePressed(() => clear());
+
 
   p = createVector(width / 2, height / 2);
   force = createVector(0, 0);

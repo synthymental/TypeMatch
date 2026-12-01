@@ -14,6 +14,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/vision](https://synthymental.com/vision) | `vision/` | **Vision v1** — object detection with ml5 COCO-SSD |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image around with WASD, it leaves a trail (formerly IMGracing) |
+| [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text and images, PNG / video export |
 | [/about](https://synthymental.com/about) | `about/` | About page |
 
 ## Layout
@@ -22,13 +23,29 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 index.html          main page
 signal.html, 3.png  Signal — kept at the root on purpose, do not move or edit
 favicon.png         site icon (also used by Signal)
-pewpew/  vision/  HMF.js/  racimg/  about/   one folder per live tool
+pewpew/  vision/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
+assets/ui.css       shared UI styles (dark panels, pill sliders/buttons) — based on Signal
+assets/ui.js        paints the slider fill for ui.css
 assets/previews/    hover previews used on the main page
 archive/            projects that are not linked from the main page (see archive/README.md)
 ```
 
-Every tool is self-contained: its HTML, JS, CSS and assets live in its own folder.
-Libraries (p5.js, ml5) are loaded from CDNs, except `pewpew/matter.js`.
+Every tool lives in its own folder. Libraries (p5.js, ml5) are loaded from CDNs, except
+`pewpew/matter.js` and `racimg/libraries/p5.min.js`.
+
+### Shared UI
+
+New tools use the shared look instead of copying CSS:
+
+```html
+<link rel="stylesheet" href="../assets/ui.css">
+<script src="../assets/ui.js" defer></script>
+```
+
+Building blocks: `.top-links` (← Back / synthymental), `.content` > `.sidebar` + `.canvas-area`,
+`.controls-block` panels, `.control-group` with a label and `input[type=range]`, `.segmented`,
+`.button-row` / `.button` (`.primary`), `.text-input`, `.select`, `.color-row`, `.hint`, `.footer`.
+Used by `flexit/` and `racimg/`. Signal keeps its own inline copy and is not wired to it.
 
 ## Running locally
 

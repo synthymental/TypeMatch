@@ -1,52 +1,55 @@
-/* Подключаем шрифт SuisseIntl-Medium */
-@font-face {
-    font-family: 'SuisseIntl';
-    src: url('files/SuisseIntl-Medium.otf') format('opentype');
-    font-weight: normal;
-    font-style: normal;
-}
-
-/* Сброс стандартных стилей */
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
+/* racimg — page-specific styles on top of ../assets/ui.css */
 
 html, body {
-    font-family: 'SuisseIntl', Arial, sans-serif;
-    overflow: hidden; /* Отключаем прокрутку */
+  overflow: hidden; /* no scrolling, the canvas fills the window */
+  background-color: #fff;
 }
 
-p {
-  margin-top: 10px;
-    font-size: 0.7rem;
-    margin-bottom: 5px;
-}
+body { display: block; }
 
-/* Контейнер для кнопок и текста */
-.ui-container {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    z-index: 10; /* Поверх канваса */
-}
-
-/* Кнопки */
-button {
-    margin-right: 5px;
-    padding: 5px 10px;
-    font-size: 0.8rem;
-    cursor: pointer;
-    background-color: #f0f0f0;
-    border: 1px solid #ccc;
-    border-radius: 3px;
-}
-
-/* Канвас */
+/* Canvas under the controls */
 canvas {
-    position: absolute;
-    top: 0;
-    left: 0;
-    z-index: 0; /* Под кнопками */
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
 }
+
+/* Floating control panel */
+.ui-container {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 10;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 14px 16px;
+  gap: 6px;
+  border-radius: 24px;
+}
+
+.ui-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ui-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.ui-head a {
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: background-color 0.2s;
+}
+
+.ui-head a:hover { background-color: #2a2a2a; }
+
+.ui-container .button-row { margin-top: 4px; }
+
+.ui-container .hint { text-align: left; }

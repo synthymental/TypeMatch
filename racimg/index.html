@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-95ZZ9CX443"></script>
@@ -12,18 +12,29 @@
   </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <script language="javascript" type="text/javascript" src="libraries/p5.min.js"></script>
-  <script language="javascript" type="text/javascript" src="IMGracing.js"></script>
   <title>racimg</title>
   <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/ui.css">
   <link rel="stylesheet" href="styles.css">
+  <script language="javascript" type="text/javascript" src="libraries/p5.min.js"></script>
+  <script language="javascript" type="text/javascript" src="IMGracing.js"></script>
 </head>
 
 <body>
-  <div class="ui-container">
-    <button class="importIMG" id="importIMG">Import</button>
-    <button class="btnSave" id="savePNG">Export</button>
-    <p>WASD to move, BN to scale</p>
+  <div class="ui-container controls-block">
+    <div class="ui-head">
+      <a href="https://synthymental.com/">← Back</a>
+      <h2>racimg</h2>
+    </div>
+    <div class="button-row">
+      <button id="importIMG">Import</button>
+      <button id="clearBtn">Clear</button>
+      <button id="savePNG" class="primary">Export</button>
+    </div>
+    <p class="hint">WASD — drive · B / N — scale</p>
   </div>
 </body>
 </html>
