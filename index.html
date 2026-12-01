@@ -126,6 +126,11 @@
             opacity: 0.8;
         }
 
+        /* about стоит отдельно от списка тулов */
+        li.about-item {
+            margin-top: 4rem;
+        }
+
         @media (max-width: 768px) {
             body {
                 font-size: 16px;
@@ -142,6 +147,10 @@
 
             .top-links a {
                 font-size: 14px;
+            }
+
+            li.about-item {
+                margin-top: 2rem;
             }
         }
     </style>
@@ -180,7 +189,7 @@
             <a href="https://synthymental.com/flexit">flex it</a>
             <div class="preview" style="top: 25%; left: 8%; background-image: url('assets/previews/preview-flexit.jpg');"></div>
         </li>
-        <li>
+        <li class="about-item">
             <a href="https://synthymental.com/about">about</a>
             <div class="preview" style="top: 40%; left: 10%; background-image: url('about/about.jpg');"></div>
         </li>
