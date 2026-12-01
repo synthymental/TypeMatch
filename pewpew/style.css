@@ -215,17 +215,46 @@
     }
     /* Адаптивность */
     @media (max-width: 900px) {
+      .wrapper {
+        width: 100%;
+        margin-top: 10px;
+        padding: 0 16px;
+      }
+      .top-links {
+        margin-bottom: 16px;
+      }
       .content {
         flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+      .sidebar {
+        width: 100%;
         align-items: center;
       }
       .controls-block, .text-group {
         width: 100%;
         max-width: 400px;
       }
-      #canvasContainer {
+      /* Холст прилипает сверху, настройки прокручиваются под ним */
+      .canvas-container {
+        order: -1;
+        position: sticky;
+        top: 0;
+        z-index: 20;
         width: 100%;
-        max-width: 600px;
+        background-color: #000;
+        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.7);
+      }
+      #canvasContainer {
+        width: auto;
+        height: auto;
+      }
+      #canvasContainer canvas {
+        width: min(100%, 42vh) !important;
+        width: min(calc(100vw - 32px), 42vh) !important;
+        height: auto !important;
+        display: block;
       }
     }
   

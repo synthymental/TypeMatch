@@ -21,9 +21,8 @@
   <style>
     .canvas-area { aspect-ratio: auto; height: calc(100vh - 150px); min-height: 420px; }
     .canvas-area.drag-over { outline: 2px dashed #8b8b8b; outline-offset: -10px; }
-    .sidebar { max-height: none; }
     @media (max-width: 800px) {
-      .canvas-area { height: auto; min-height: 0; max-height: 75vh; aspect-ratio: var(--ar, 1 / 1); }
+      .canvas-area { height: 42vh; min-height: 0; max-height: 42vh; }
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
@@ -58,13 +57,6 @@
               <button data-value="poster">Poster</button>
             </div>
           </div>
-          <div class="control-group only-letters">
-            <label>Order</label>
-            <div class="segmented" id="order">
-              <button data-value="sequence" class="active">Sequence</button>
-              <button data-value="random">Random</button>
-            </div>
-          </div>
         </div>
 
         <div class="only-image">
@@ -76,34 +68,12 @@
         </div>
       </div>
 
+      <!-- main settings: the ones that change the picture the most -->
       <div class="controls-block">
-        <h3>grid</h3>
         <div class="control-group"><label for="rows">Rows <span id="rowsVal"></span></label><input type="range" id="rows" min="1" max="40" value="12" step="1"></div>
         <div class="control-group"><label for="cols">Columns <span id="colsVal"></span></label><input type="range" id="cols" min="1" max="40" value="10" step="1"></div>
         <div class="control-group"><label for="flex">Flex <span id="flexVal"></span></label><input type="range" id="flex" min="0" max="100" value="60" step="1"></div>
         <div class="control-group"><label for="speed">Speed <span id="speedVal"></span></label><input type="range" id="speed" min="0" max="100" value="30" step="1"></div>
-        <div class="control-group"><label for="chaos">Chaos <span id="chaosVal"></span></label><input type="range" id="chaos" min="0" max="100" value="35" step="1"></div>
-        <div class="control-group">
-          <label>Direction</label>
-          <div class="segmented" id="direction">
-            <button data-value="rows" class="active">Rows</button>
-            <button data-value="columns">Columns</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="controls-block">
-        <h3>look</h3>
-        <div class="control-group only-letters">
-          <label>Cells</label>
-          <div class="segmented" id="style">
-            <button data-value="keys" class="active">Keys</button>
-            <button data-value="flat">Flat</button>
-          </div>
-        </div>
-        <div class="control-group only-letters"><label for="letterSize">Letter size <span id="letterSizeVal"></span></label><input type="range" id="letterSize" min="5" max="100" value="35" step="1"></div>
-        <div class="control-group"><label for="gap">Gap <span id="gapVal"></span></label><input type="range" id="gap" min="0" max="30" value="4" step="1"></div>
-        <div class="control-group"><label for="radius">Radius <span id="radiusVal"></span></label><input type="range" id="radius" min="0" max="60" value="12" step="1"></div>
         <div class="color-row">
           <label>bg <input type="color" id="bg" value="#c8c8c8"></label>
           <label class="only-text">cell <input type="color" id="cell" value="#f3f3f3"></label>
@@ -131,6 +101,38 @@
         </div>
         <p class="hint">Space — pause · R — shuffle</p>
       </div>
+
+      <!-- advanced: fine-tuning, collapsed by default -->
+      <details class="controls-block advanced">
+        <summary>Advanced</summary>
+        <div class="advanced-body">
+          <div class="control-group"><label for="chaos">Chaos <span id="chaosVal"></span></label><input type="range" id="chaos" min="0" max="100" value="35" step="1"></div>
+          <div class="control-group">
+            <label>Direction</label>
+            <div class="segmented" id="direction">
+              <button data-value="rows" class="active">Rows</button>
+              <button data-value="columns">Columns</button>
+            </div>
+          </div>
+          <div class="control-group only-letters">
+            <label>Order</label>
+            <div class="segmented" id="order">
+              <button data-value="sequence" class="active">Sequence</button>
+              <button data-value="random">Random</button>
+            </div>
+          </div>
+          <div class="control-group only-letters">
+            <label>Cells</label>
+            <div class="segmented" id="style">
+              <button data-value="keys" class="active">Keys</button>
+              <button data-value="flat">Flat</button>
+            </div>
+          </div>
+          <div class="control-group only-letters"><label for="letterSize">Letter size <span id="letterSizeVal"></span></label><input type="range" id="letterSize" min="5" max="100" value="35" step="1"></div>
+          <div class="control-group"><label for="gap">Gap <span id="gapVal"></span></label><input type="range" id="gap" min="0" max="30" value="4" step="1"></div>
+          <div class="control-group"><label for="radius">Radius <span id="radiusVal"></span></label><input type="range" id="radius" min="0" max="60" value="12" step="1"></div>
+        </div>
+      </details>
     </div>
 
     <div class="canvas-area" id="canvasContainer"></div>

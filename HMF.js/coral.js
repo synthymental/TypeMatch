@@ -71,7 +71,8 @@ function connectUI() {
 
 function updateSliderVisuals(slider) {
     const id = slider.id();
-    const valueDisplay = ui[`${id}Value`];
+    // 'strokeWidthSlider' -> ui.strokeWidthValue (the label next to the slider)
+    const valueDisplay = ui[id.replace(/Slider$/, 'Value')];
     if (valueDisplay) {
         let value = parseFloat(slider.value());
         valueDisplay.html(slider.elt.step.includes('.') ? value.toFixed(2) : value);

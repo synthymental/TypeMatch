@@ -190,10 +190,12 @@
             object-fit: contain; display: block;
         }
 
+        /* Телефон: холст прилипает сверху, настройки прокручиваются под ним */
         @media (max-width: 900px) {
-            body { flex-direction: column; height: auto; }
-            #controls { width: 100%; height: auto; max-height: 50vh; border-right: none; border-bottom: 1px solid #242424; }
-            #canvas-container { width: 100%; height: auto; min-height: 40vh; flex-grow: 1; }
+            html, body { height: auto; overflow-x: hidden; overflow-x: clip; }
+            body { flex-direction: column; }
+            #controls { width: 100%; height: auto; max-height: none; overflow: visible; border-right: none; order: 2; }
+            #canvas-container { width: 100%; height: 42vh; min-height: 0; flex-grow: 0; order: 1; position: sticky; top: 0; z-index: 20; background-color: #1a1a1a; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.7); }
         }
     </style>
 </head>
