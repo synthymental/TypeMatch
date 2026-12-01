@@ -10,7 +10,6 @@ is self-contained and still works at `https://synthymental.com/archive/<folder>/
 | `EXF/`, `EXF2/`, `EXF3/` | EXF.STUDIO ASCII generator, three versions | `/EXF*/` |
 | `NB/` | Hand-tracking text sketches (1–4) | `/NB/` |
 | `NBCC/` | Coral text / p5 sketches | `/NBCC/` |
-| `IMGracing/` | "image drift" sketch | `/IMGracing/` |
 | `classification/` | Object detector (ml5 COCO-SSD) | `/classification/` |
 | `merc/HrDemoTool/` | HR demo tool (Cavalry WASM player) | `/merc/HrDemoTool/` |
 | `tools/` | Older pewpew copies (`tools/pewpew.html`, `tools/2/`) | `/tools/` |

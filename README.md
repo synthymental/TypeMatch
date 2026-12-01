@@ -13,6 +13,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
 | [/vision](https://synthymental.com/vision) | `vision/` | **Vision v1** — object detection with ml5 COCO-SSD |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
+| [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image around with WASD, it leaves a trail (formerly IMGracing) |
 | [/about](https://synthymental.com/about) | `about/` | About page |
 
 ## Layout
@@ -21,7 +22,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 index.html          main page
 signal.html, 3.png  Signal — kept at the root on purpose, do not move or edit
 favicon.png         site icon (also used by Signal)
-pewpew/  vision/  HMF.js/  about/   one folder per live tool
+pewpew/  vision/  HMF.js/  racimg/  about/   one folder per live tool
 assets/previews/    hover previews used on the main page
 archive/            projects that are not linked from the main page (see archive/README.md)
 ```
