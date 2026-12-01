@@ -29,12 +29,19 @@
       <a href="https://synthymental.com/">← Back</a>
       <h2>racimg</h2>
     </div>
+    <div class="segmented" id="bgSwitch">
+      <button data-bg="white" class="active">White</button>
+      <button data-bg="black">Black</button>
+    </div>
     <div class="button-row">
       <button id="importIMG">Import</button>
       <button id="clearBtn">Clear</button>
       <button id="savePNG" class="primary">Export</button>
     </div>
-    <p class="hint">WASD — drive · B / N — scale</p>
+    <div class="button-row hidden" id="tiltRow">
+      <button id="tiltBtn">Tilt control: off</button>
+    </div>
+    <p class="hint" id="hint">WASD — drive · B / N — scale</p>
   </div>
 </body>
 </html>

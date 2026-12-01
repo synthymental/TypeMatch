@@ -2,7 +2,8 @@
 
 html, body {
   overflow: hidden; /* no scrolling, the canvas fills the window */
-  background-color: #fff;
+  background-color: #fff; /* switched to black by the White / Black control */
+  transition: background-color 0.3s;
 }
 
 body { display: block; }
@@ -13,6 +14,7 @@ canvas {
   top: 0;
   left: 0;
   z-index: 0;
+  touch-action: none; /* no scroll / pinch-zoom on phones while driving */
 }
 
 /* Floating control panel */
