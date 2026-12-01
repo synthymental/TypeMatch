@@ -1,24 +1,43 @@
-# SIGNAL  
-A generative visual tool by [synthymental](synthymental.com/signal)
+# synthymental
 
-**Signal** is an experimental generative art project that produces unique abstract visuals through procedural logic and randomness. Built with web technologies, it's designed as a creative playground for exploration and inspiration.
+Source of [synthymental.com](https://synthymental.com) — a collection of small browser tools
+and creative-coding experiments, served by GitHub Pages straight from the `main` branch
+(custom domain set in `CNAME`). Anything pushed to `main` goes live.
+
+## Live tools
+
+| URL | Source | What it is |
+|---|---|---|
+| [/](https://synthymental.com/) | `index.html` | Main page with the list of tools |
+| [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **Signal v3** — image dithering tool |
+| [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
+| [/vision](https://synthymental.com/vision) | `vision/` | **Vision v1** — object detection with ml5 COCO-SSD |
+| [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
+| [/about](https://synthymental.com/about) | `about/` | About page |
+
+## Layout
+
+```
+index.html          main page
+signal.html, 3.png  Signal — kept at the root on purpose, do not move or edit
+favicon.png         site icon (also used by Signal)
+pewpew/  vision/  HMF.js/  about/   one folder per live tool
+assets/previews/    hover previews used on the main page
+archive/            projects that are not linked from the main page (see archive/README.md)
+```
+
+Every tool is self-contained: its HTML, JS, CSS and assets live in its own folder.
+Libraries (p5.js, ml5) are loaded from CDNs, except `pewpew/matter.js`.
+
+## Running locally
+
+Open the folder with any static server, e.g. VS Code **Live Server**, and visit `/`.
+GitHub Pages serves `/signal` from `signal.html` and `/pewpew` from `pewpew/index.html`;
+locally open `signal.html` and `pewpew/` directly if your server does not do that.
 
 ---
 
-## 🚀 Try it live  
-Hosted via GitHub Pages: [signal](https://synthymental.github.io/signal)  
-*(or replace with your actual link if different)*
-
----
-
-## ✨ Features
-- Real-time generation of abstract shapes and compositions  
-- Unique outputs on each interaction  
-- Lightweight, browser-based, no dependencies  
-
----
-
-## 🖼️ Usage Rights for Generated Images
+## 🖼️ Usage Rights for Images Generated with Signal
 You are **free to use, modify, and share** any images or visuals generated with Signal for **personal or commercial purposes** — no attribution required.
 
 ---
@@ -33,5 +52,5 @@ If you're interested in using the **Signal** engine or its logic in your own wor
 
 ---
 
-## 📬 Contact  
+## 📬 Contact
 Feel free to reach out via [GitHub](https://github.com/synthymental) or through other platforms linked in my profile.
