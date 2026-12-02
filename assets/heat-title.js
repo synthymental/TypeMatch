@@ -59,6 +59,9 @@ uniform vec2 u_wobble;      // how far hot letters swim (uv)
 uniform float u_maxRadius;  // blur radius at full heat, px
 uniform float u_time;
 uniform float u_fadePx;     // the effect fades out this close to the canvas edge
+uniform float u_band;       // mosaic band height, px
+uniform float u_stripe;     // width of one shimmering line, px
+uniform float u_split;      // colour fringe offset, px
 out vec4 outColor;
 
 const vec2 RING[8] = vec2[8](vec2(1.0, 0.0), vec2(0.7071, 0.7071), vec2(0.0, 1.0), vec2(-0.7071, 0.7071),
@@ -79,16 +82,39 @@ float blurAt(vec2 p, float radiusPx) {
 }
 
 vec3 hotPalette(float x) {
-  vec3 c = mix(vec3(0.16, 0.74, 0.76), vec3(0.66, 1.0, 0.92), smoothstep(0.0, 0.35, x)); // teal halo → pale cyan
-  c = mix(c, vec3(0.97, 0.98, 0.5), smoothstep(0.35, 0.68, x));                          // yellow core
-  return mix(c, vec3(1.0, 0.76, 0.42), smoothstep(0.8, 1.0, x));                         // warm centre
+  vec3 c = mix(vec3(0.16, 0.74, 0.76), vec3(0.66, 1.0, 0.92), smoothstep(0.0, 0.3, x)); // teal halo → pale cyan
+  c = mix(c, vec3(0.98, 0.95, 0.5), smoothstep(0.3, 0.55, x));                          // yellow
+  c = mix(c, vec3(1.0, 0.5, 0.3), smoothstep(0.6, 0.8, x));                             // orange
+  return mix(c, vec3(1.0, 0.2, 0.36), smoothstep(0.82, 1.0, x));                        // red core
 }
 
+// the shimmer of the mosaic: red-heavy loop through pink, white, cyan and blue
+vec3 iris(float t) {
+  t = fract(t);
+  vec3 c = mix(vec3(1.0, 0.1, 0.3), vec3(1.0, 0.6, 0.7), smoothstep(0.0, 0.16, t));
+  c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.16, 0.28, t));
+  c = mix(c, vec3(0.3, 0.92, 1.0), smoothstep(0.28, 0.42, t));
+  c = mix(c, vec3(0.25, 0.35, 1.0), smoothstep(0.42, 0.54, t));
+  c = mix(c, vec3(0.95, 0.15, 0.45), smoothstep(0.54, 0.7, t));
+  return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.7, 1.0, t));
+}
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
 void main() {
-  vec2 uv = gl_FragCoord.xy / u_res;
-  vec2 heat = texture(u_heat, uv).rg;
+  vec2 heat = texture(u_heat, gl_FragCoord.xy / u_res).rg;
   float h = heat.r;
-  vec2 tuv = vec2(uv.x, 1.0 - uv.y);
+
+  // mosaic: where it is hot the picture is cut into horizontal bands; inside a band every column
+  // takes the colour of the band's middle line, so the letters turn into vertical lines with
+  // stepped edges. Bands switch on one by one as the heat rises, slip sideways and flicker.
+  float m = smoothstep(0.25, 0.6, h);
+  float bi = floor(gl_FragCoord.y / u_band);
+  float tick = floor(u_time * 7.0);
+  float on = step(hash(vec2(bi, tick)), m) * step(0.02, m);
+  float slip = (hash(vec2(bi, tick + 13.0)) - 0.5) * u_band * 1.6 * m * on;
+  vec2 fc = vec2(gl_FragCoord.x + slip, mix(gl_FragCoord.y, (bi + 0.5) * u_band, on));
+  vec2 tuv = vec2(fc.x / u_res.x, 1.0 - fc.y / u_res.y);
   float s = textureLod(u_text, tuv, 0.0).a;
 
   float b = s;              // the letters, blurred the more the hotter they are
@@ -106,8 +132,20 @@ void main() {
   float k = smoothstep(0.22, 0.75, h);
   vec3 c = mix(vec3(0.93), hotPalette(bb), k);
   float a = mix(b, smoothstep(0.0, 0.35, bb) * 0.95, k);
-  c = mix(c, vec3(1.0, 0.33, 0.48), rim * 0.7);
-  a = max(a, rim * 0.7);
+  c = mix(c, vec3(1.0, 0.2, 0.36), rim * 0.85);
+  a = max(a, rim * 0.85);
+
+  if (on > 0.5) {
+    // shimmering colours along the lines, and red / cyan fringes on the letter edges
+    float hue = fc.x / u_res.x * 2.2 + bi * 0.17 - u_time * 0.4;
+    float lines = 0.82 + 0.18 * cos(6.2832 * fc.x / u_stripe);      // fine vertical hatching
+    c = mix(c, iris(hue) * (0.45 + 0.65 * s) * lines, m * 0.85);
+    vec2 sp = vec2(u_split / u_textSize.x, 0.0);
+    float e = textureLod(u_text, tuv + sp, 0.0).a - textureLod(u_text, tuv - sp, 0.0).a;
+    vec3 fringe = vec3(1.0, 0.12, 0.32) * max(e, 0.0) + vec3(0.25, 0.9, 1.0) * max(-e, 0.0);
+    c = mix(c, fringe, min(1.0, abs(e)) * m);
+    a = max(a, min(1.0, abs(e)) * m);
+  }
 
   vec2 d = min(gl_FragCoord.xy, u_res - gl_FragCoord.xy);
   a *= smoothstep(0.0, 1.0, heat.g) * smoothstep(0.0, u_fadePx, min(d.x, d.y));
@@ -285,6 +323,8 @@ void main() {
 
   function frame(now) {
     const dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 1 / 60;
+    // going to sleep: cool everything to zero first, so no half-hot frame stays on screen
+    const sleeping = introDone && now - lastInput > 2500;
     lastT = now;
     if (!introDone) {
       const b = introBrush(now);
@@ -311,7 +351,7 @@ void main() {
     gl.uniform1f(sim.u.u_r, (fontPx * (introDone ? 0.42 : 0.5)) / ch);
     gl.uniform1f(sim.u.u_revealFloor, introEnd < 0 ? 0 : Math.min(1, (now - introEnd) / 600));
     gl.uniform1f(sim.u.u_amt, b.amt * Math.min(1, dt * 60));
-    gl.uniform1f(sim.u.u_decay, Math.exp(-dt * (introDone ? 2.2 : 5.0))); // the sweep cools fast behind itself
+    gl.uniform1f(sim.u.u_decay, sleeping ? 0 : Math.exp(-dt * (introDone ? 2.2 : 5.0))); // the sweep cools fast behind itself
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     brush = null;
 
@@ -331,12 +371,15 @@ void main() {
     gl.uniform2f(draw.u.u_textSize, canvas.width, canvas.height);
     gl.uniform2f(draw.u.u_wobble, (fontPx * 0.035) / cw, (fontPx * 0.035) / ch);
     gl.uniform1f(draw.u.u_fadePx, fade * dpr);
+    gl.uniform1f(draw.u.u_band, Math.max(4, fontPx * dpr * 0.11));
+    gl.uniform1f(draw.u.u_stripe, Math.max(2, 3 * dpr));
+    gl.uniform1f(draw.u.u_split, Math.max(1, fontPx * dpr * 0.025));
     gl.uniform1f(draw.u.u_maxRadius, fontPx * dpr * 0.42); // blur radius at full heat ≈ 0.42 em
     gl.uniform1f(draw.u.u_time, now / 1000);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // sleep once everything has cooled down (no work while nobody plays with it)
-    if (introDone && now - lastInput > 2500) { running = false; return; }
+    if (sleeping) { running = false; return; }
     requestAnimationFrame(frame);
   }
 
