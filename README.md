@@ -13,8 +13,8 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
 | [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection with ml5 COCO-SSD |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
-| [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image around with WASD, it leaves a trail (formerly IMGracing) |
-| [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text and images, PNG / video export |
+| [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
+| [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text (5 fonts), images and the camera, PNG / video export |
 | [/about](https://synthymental.com/about) | `about/` | About page |
 
 ## Layout

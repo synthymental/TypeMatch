@@ -24,11 +24,12 @@
   <link rel="icon" href="../favicon.png" type="image/png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Space+Grotesk:wght@500;700&family=Space+Mono:wght@400;700&family=Playfair+Display:wght@500;800&family=Bebas+Neue&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/ui.css">
   <style>
     .canvas-area { aspect-ratio: auto; height: calc(100vh - 150px); min-height: 420px; }
     .canvas-area.drag-over { outline: 2px dashed #8b8b8b; outline-offset: -10px; }
+    .hint.error { color: #ff8a80; }
     @media (max-width: 800px) {
       .canvas-area { height: 42vh; min-height: 0; max-height: 42vh; }
     }
@@ -51,6 +52,7 @@
         <div class="segmented" id="source">
           <button data-value="text" class="active">Text</button>
           <button data-value="image">Image</button>
+          <button data-value="camera">Camera</button>
         </div>
 
         <div class="only-text">
@@ -65,6 +67,21 @@
               <button data-value="poster">Poster</button>
             </div>
           </div>
+          <div class="control-group">
+            <label for="font">Font</label>
+            <select id="font" class="select">
+              <option value="inter">Inter — sans</option>
+              <option value="grotesk">Space Grotesk — grotesk</option>
+              <option value="mono">Space Mono — mono</option>
+              <option value="serif">Playfair Display — serif</option>
+              <option value="condensed">Bebas Neue — condensed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="only-camera hidden">
+          <p class="hint hidden" id="camStatus"></p>
+          <label class="check"><input type="checkbox" id="camMirror" checked> Mirror</label>
         </div>
 
         <div class="only-image">

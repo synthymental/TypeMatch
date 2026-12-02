@@ -59,6 +59,7 @@ function draw() {
   //}
 
   p.add(force);
+  wrapAround();
   push();
   translate(p.x, p.y);
   rotate(33);
@@ -107,6 +108,16 @@ function draw() {
   }
 
   force.mult(0.96);
+}
+
+// When the car has completely left the screen it comes back from the opposite side,
+// so it never gets lost (especially with tilt control on a phone).
+function wrapAround() {
+  const m = Math.max(img.width + s, img.height + s, 1) * 0.75; // a bit more than half the diagonal
+  if (p.x < -m) p.x = width + m;
+  else if (p.x > width + m) p.x = -m;
+  if (p.y < -m) p.y = height + m;
+  else if (p.y > height + m) p.y = -m;
 }
 
 function deadZone(v, d) {

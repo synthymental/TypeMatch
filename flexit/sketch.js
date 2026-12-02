@@ -11,9 +11,20 @@ const FORMATS = {
   '16:9': [1920, 1080],
 };
 
+// Fonts for the text modes: weight for single letters and for the poster
+const FONTS = {
+  inter: { family: 'Inter', letter: 500, poster: 800 },
+  grotesk: { family: 'Space Grotesk', letter: 500, poster: 700 },
+  mono: { family: 'Space Mono', letter: 400, poster: 700 },
+  serif: { family: 'Playfair Display', letter: 500, poster: 800 },
+  condensed: { family: 'Bebas Neue', letter: 400, poster: 400 },
+};
+
 const S = {
-  source: 'text',      // 'text' | 'image'
+  source: 'text',      // 'text' | 'image' | 'camera'
   text: 'FLEX IT',
+  font: 'inter',       // key of FONTS
+  mirror: true,        // camera: mirror like a selfie
   layout: 'letters',   // 'letters' | 'poster'
   order: 'sequence',   // 'sequence' | 'random'
   rows: 12,
@@ -45,6 +56,9 @@ let fontsReady = false;
 let baseCellAspect = 1;           // width/height of a cell in an even (unflexed) grid
 let recorder = null;
 let recordTimer = null;
+let camVideo = null;              // <video> with the camera stream
+let camCanvas = null;             // current camera frame (mirrored if needed) — source for slicing
+let camError = false;
 
 // ---------------------------------------------------------------- p5 lifecycle
 
@@ -164,8 +178,22 @@ function hash(a, b, s) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+// CSS font string for the chosen font: kind = 'letter' | 'poster'
+function fontCss(kind, size) {
+  const f = FONTS[S.font] || FONTS.inter;
+  return `${f[kind]} ${size}px "${f.family}", Inter, Arial, sans-serif`;
+}
+
+// Load the chosen font, then rebuild letters / poster with it
+function loadChosenFont() {
+  if (!document.fonts || !document.fonts.load) return;
+  Promise.all([document.fonts.load(fontCss('letter', 200)), document.fonts.load(fontCss('poster', 200))])
+    .then(() => { glyphKey = ''; posterKey = ''; })
+    .catch(() => {});
+}
+
 function ensureGlyphs() {
-  const key = S.text + '|' + S.ink + '|' + fontsReady;
+  const key = S.text + '|' + S.ink + '|' + S.font + '|' + fontsReady;
   if (key === glyphKey) return;
   glyphKey = key;
   glyphCache.clear();
@@ -175,7 +203,7 @@ function ensureGlyphs() {
 function makeGlyph(ch) {
   if (ch.trim() === '') return null;
   const size = 220;
-  const font = `500 ${size}px Inter, Arial, sans-serif`;
+  const font = fontCss('letter', size);
   const c = document.createElement('canvas');
   let g = c.getContext('2d');
   g.font = font;
@@ -254,13 +282,25 @@ function hexToRgb(hex) {
 
 function sliceSource() {
   if (S.source === 'image' && userImg) return { el: userImg.canvas, w: userImg.width, h: userImg.height };
-  const text = S.source === 'image' ? 'DROP\nIMAGE' : S.text;
+  if (S.source === 'camera' && camVideo && camVideo.videoWidth > 0) {
+    const w = camVideo.videoWidth, h = camVideo.videoHeight;
+    if (!camCanvas) camCanvas = document.createElement('canvas');
+    if (camCanvas.width !== w || camCanvas.height !== h) { camCanvas.width = w; camCanvas.height = h; }
+    const g = camCanvas.getContext('2d');
+    if (S.mirror) g.setTransform(-1, 0, 0, 1, w, 0);
+    g.drawImage(camVideo, 0, 0, w, h);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    return { el: camCanvas, w, h };
+  }
+  let text = S.text;
+  if (S.source === 'image') text = 'DROP\nIMAGE';
+  if (S.source === 'camera') text = camError ? 'NO\nCAMERA' : 'CAMERA';
   const poster = ensurePoster(text);
   return { el: poster, w: poster.width, h: poster.height };
 }
 
 function ensurePoster(text) {
-  const key = [text, S.cell, S.ink, width, height, fontsReady].join('|');
+  const key = [text, S.cell, S.ink, S.font, width, height, fontsReady].join('|');
   if (key === posterKey && posterCanvas) return posterCanvas;
   posterKey = key;
   if (!posterCanvas) posterCanvas = document.createElement('canvas');
@@ -276,7 +316,7 @@ function ensurePoster(text) {
 
   const pad = Math.min(width, height) * 0.03;
   const lineH = (height - pad * 2) / lines.length;
-  const font = '800 200px Inter, Arial, sans-serif';
+  const font = fontCss('poster', 200);
   g.fillStyle = S.ink;
   g.textBaseline = 'alphabetic';
   lines.forEach((line, i) => {
@@ -350,6 +390,58 @@ function loadUserFile(file) {
     URL.revokeObjectURL(url);
     setSegmented('source', 'image');
   }, () => URL.revokeObjectURL(url));
+}
+
+// ---------------------------------------------------------------- camera
+
+async function startCamera() {
+  if (camVideo) return;
+  camError = false;
+  setCamStatus('Starting the camera… allow access if the browser asks');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    camError = true;
+    setCamStatus('This browser cannot use the camera.', true);
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+      audio: false,
+    });
+    if (S.source !== 'camera') { stream.getTracks().forEach((tr) => tr.stop()); return; } // switched away meanwhile
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.srcObject = stream;
+    await v.play();
+    camVideo = v;
+    setCamStatus('');
+  } catch (err) {
+    camError = true;
+    setCamStatus(cameraErrorText(err), true);
+  }
+}
+
+function stopCamera() {
+  if (camVideo && camVideo.srcObject) camVideo.srcObject.getTracks().forEach((tr) => tr.stop());
+  camVideo = null;
+}
+
+function cameraErrorText(err) {
+  const name = err && err.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Camera access is blocked. Allow it in the browser (camera icon in the address bar) and choose Camera again.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera found on this device.';
+  return 'The camera could not start. Close other apps that use it and try again.';
+}
+
+function setCamStatus(text, isError = false) {
+  const el = document.getElementById('camStatus');
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+  el.classList.toggle('hidden', !text);
 }
 
 // ---------------------------------------------------------------- export
@@ -430,6 +522,14 @@ function bindUI() {
   textInput.addEventListener('input', () => { S.text = textInput.value; });
   S.text = textInput.value;
 
+  const fontSelect = document.getElementById('font');
+  fontSelect.addEventListener('change', () => { S.font = fontSelect.value; loadChosenFont(); });
+  S.font = fontSelect.value;
+
+  const mirror = document.getElementById('camMirror');
+  mirror.addEventListener('change', () => { S.mirror = mirror.checked; });
+  S.mirror = mirror.checked;
+
   const applyFormat = () => {
     const [w, h] = FORMATS[S.format];
     if (width !== w || height !== h) resizeCanvas(w, h);
@@ -496,6 +596,10 @@ function setSegmented(id, value, key = id) {
   const box = document.getElementById(id);
   box.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.value === value));
   S[key] = value;
+  if (key === 'source') {
+    if (value === 'camera') startCamera();
+    else stopCamera();
+  }
   updateVisibility();
 }
 
@@ -503,6 +607,7 @@ function updateVisibility() {
   const isText = S.source === 'text';
   const letters = isText && S.layout === 'letters';
   document.querySelectorAll('.only-text').forEach((el) => el.classList.toggle('hidden', !isText));
-  document.querySelectorAll('.only-image').forEach((el) => el.classList.toggle('hidden', isText));
+  document.querySelectorAll('.only-image').forEach((el) => el.classList.toggle('hidden', S.source !== 'image'));
+  document.querySelectorAll('.only-camera').forEach((el) => el.classList.toggle('hidden', S.source !== 'camera'));
   document.querySelectorAll('.only-letters').forEach((el) => el.classList.toggle('hidden', !letters));
 }
