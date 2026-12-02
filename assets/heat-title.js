@@ -59,8 +59,7 @@ uniform vec2 u_wobble;      // how far hot letters swim (uv)
 uniform float u_maxRadius;  // blur radius at full heat, px
 uniform float u_time;
 uniform float u_fadePx;     // the effect fades out this close to the canvas edge
-uniform float u_band;       // mosaic band height, px
-uniform float u_stripe;     // width of one shimmering line, px
+uniform float u_smear;      // length of the vertical smear at full heat, px
 uniform float u_split;      // colour fringe offset, px
 out vec4 outColor;
 
@@ -100,23 +99,30 @@ vec3 iris(float t) {
   return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.76, 1.0, t));                       // back to red
 }
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// average of the letters along a vertical line of length len (uv) centred on p
+float vsmear(vec2 p, float len) {
+  if (len * u_textSize.y < 0.75) return textureLod(u_text, p, 0.0).a;
+  // 16 samples, shifted a little per pixel so the steps between them do not show as rings
+  float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float acc = 0.0;
+  for (int i = 0; i < 16; i++) {
+    acc += textureLod(u_text, p + vec2(0.0, ((float(i) + j) / 16.0 - 0.5) * len), 1.2).a;
+  }
+  return acc / 16.0;
+}
 
 void main() {
   vec2 heat = texture(u_heat, gl_FragCoord.xy / u_res).rg;
   float h = heat.r;
 
-  // mosaic: where it is hot the picture is cut into horizontal bands; inside a band every column
-  // takes the colour of the band's middle line, so the letters turn into vertical lines with
-  // stepped edges. Bands switch on one by one as the heat rises, slip sideways and flicker.
+  // vertical smear: where it is hot every 1-px column is averaged over a tall window (~30 px at
+  // full heat), so the letters stretch into soft vertical gradients
   float m = smoothstep(0.18, 0.5, h);
-  float bi = floor(gl_FragCoord.y / u_band);
-  float tick = floor(u_time * 7.0);
-  float on = step(hash(vec2(bi, tick)), m * 1.4) * step(0.02, m);
-  float slip = (hash(vec2(bi, tick + 13.0)) - 0.5) * u_band * 1.6 * m * on;
-  vec2 fc = vec2(gl_FragCoord.x + slip, mix(gl_FragCoord.y, (bi + 0.5) * u_band, on));
+  vec2 fc = gl_FragCoord.xy;
   vec2 tuv = vec2(fc.x / u_res.x, 1.0 - fc.y / u_res.y);
   float s = textureLod(u_text, tuv, 0.0).a;
+  float vlen = u_smear * m / u_textSize.y;
+  float sv = vsmear(tuv, vlen);
 
   float b = s;              // the letters, blurred the more the hotter they are
   float rim = 0.0;
@@ -136,13 +142,13 @@ void main() {
   c = mix(c, vec3(1.0, 0.2, 0.36), rim * 0.85);
   a = max(a, rim * 0.85);
 
-  if (on > 0.5) {
-    // shimmering colours along the lines, and red / cyan fringes on the letter edges
-    float hue = fc.x / u_res.x * 1.6 + bi * 0.21 - u_time * 0.4;
-    float lines = 0.82 + 0.18 * cos(6.2832 * fc.x / u_stripe);      // fine vertical hatching
-    c = mix(c, iris(hue) * (0.45 + 0.65 * s) * lines, m * 0.85);
+  if (m > 0.01) {
+    // shimmering colours over the smeared letters, and red / cyan fringes on their edges
+    float hue = fc.x / u_res.x * 1.6 + tuv.y * 0.5 - u_time * 0.4;
+    c = mix(c, iris(hue) * (0.45 + 0.65 * sv), m * 0.85);
+    a = max(a, sv * m);
     vec2 sp = vec2(u_split / u_textSize.x, 0.0);
-    float e = textureLod(u_text, tuv + sp, 0.0).a - textureLod(u_text, tuv - sp, 0.0).a;
+    float e = vsmear(tuv + sp, vlen) - vsmear(tuv - sp, vlen);
     vec3 fringe = vec3(1.0, 0.12, 0.32) * max(e, 0.0) + vec3(0.25, 0.9, 1.0) * max(-e, 0.0);
     c = mix(c, fringe, min(1.0, abs(e)) * m);
     a = max(a, min(1.0, abs(e)) * m);
@@ -372,8 +378,7 @@ void main() {
     gl.uniform2f(draw.u.u_textSize, canvas.width, canvas.height);
     gl.uniform2f(draw.u.u_wobble, (fontPx * 0.035) / cw, (fontPx * 0.035) / ch);
     gl.uniform1f(draw.u.u_fadePx, fade * dpr);
-    gl.uniform1f(draw.u.u_band, Math.max(8, fontPx * dpr * 0.24)); // tall bands = long vertical lines
-    gl.uniform1f(draw.u.u_stripe, Math.max(2, 3 * dpr));
+    gl.uniform1f(draw.u.u_smear, fontPx * dpr * 0.24); // ≈ 30 px on a desktop heading
     gl.uniform1f(draw.u.u_split, Math.max(1, fontPx * dpr * 0.025));
     gl.uniform1f(draw.u.u_maxRadius, fontPx * dpr * 0.42); // blur radius at full heat ≈ 0.42 em
     gl.uniform1f(draw.u.u_time, now / 1000);
