@@ -33,6 +33,7 @@ uniform vec2 u_a, u_b;      // brush segment this frame (uv)
 uniform float u_r;          // brush radius (in heights)
 uniform float u_amt;
 uniform float u_decay;
+uniform float u_revealFloor; // rises to 1 after the intro, so every letter ends up revealed
 out vec4 outColor;
 void main() {
   vec2 uv = gl_FragCoord.xy * u_texel;
@@ -45,7 +46,7 @@ void main() {
   float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   float d = length(pa - ba * t);
   h = clamp(h + u_amt * exp(-d * d / (u_r * u_r)), 0.0, 1.0);
-  outColor = vec4(h, max(p.g, smoothstep(0.08, 0.35, h)), 0.0, 1.0);
+  outColor = vec4(h, max(max(p.g, smoothstep(0.02, 0.2, h)), u_revealFloor), 0.0, 1.0);
 }`;
 
   const DRAW_FS = `#version 300 es
@@ -55,14 +56,32 @@ uniform sampler2D u_heat;
 uniform vec2 u_res;
 uniform vec2 u_textSize;
 uniform vec2 u_wobble;      // how far hot letters swim (uv)
-uniform float u_maxLod;
+uniform float u_maxRadius;  // blur radius at full heat, px
 uniform float u_time;
+uniform float u_fadePx;     // the effect fades out this close to the canvas edge
 out vec4 outColor;
 
+const vec2 RING[8] = vec2[8](vec2(1.0, 0.0), vec2(0.7071, 0.7071), vec2(0.0, 1.0), vec2(-0.7071, 0.7071),
+                             vec2(-1.0, 0.0), vec2(-0.7071, -0.7071), vec2(0.0, -1.0), vec2(0.7071, -0.7071));
+const vec2 RING2[8] = vec2[8](vec2(0.9239, 0.3827), vec2(0.3827, 0.9239), vec2(-0.3827, 0.9239), vec2(-0.9239, 0.3827),
+                              vec2(-0.9239, -0.3827), vec2(-0.3827, -0.9239), vec2(0.3827, -0.9239), vec2(0.9239, -0.3827));
+
+// smooth blur of the letters: two rings of samples from a mip level a bit finer than the radius
+float blurAt(vec2 p, float radiusPx) {
+  float lod = max(0.0, log2(max(radiusPx, 1.0)) - 1.0);
+  vec2 r = radiusPx / u_textSize;
+  float acc = 2.0 * textureLod(u_text, p, lod).a;
+  for (int i = 0; i < 8; i++) {
+    acc += textureLod(u_text, p + RING[i] * r, lod).a;
+    acc += 1.5 * textureLod(u_text, p + RING2[i] * r * 0.5, lod).a;
+  }
+  return acc / 22.0;
+}
+
 vec3 hotPalette(float x) {
-  vec3 c = mix(vec3(0.04, 0.42, 0.48), vec3(0.6, 1.0, 0.92), smoothstep(0.0, 0.3, x)); // teal halo → pale cyan
-  c = mix(c, vec3(0.93, 0.98, 0.45), smoothstep(0.3, 0.62, x));                        // yellow core
-  return mix(c, vec3(1.0, 0.74, 0.32), smoothstep(0.78, 1.0, x));                      // warm centre
+  vec3 c = mix(vec3(0.16, 0.74, 0.76), vec3(0.66, 1.0, 0.92), smoothstep(0.0, 0.35, x)); // teal halo → pale cyan
+  c = mix(c, vec3(0.97, 0.98, 0.5), smoothstep(0.35, 0.68, x));                          // yellow core
+  return mix(c, vec3(1.0, 0.76, 0.42), smoothstep(0.8, 1.0, x));                         // warm centre
 }
 
 void main() {
@@ -70,27 +89,28 @@ void main() {
   vec2 heat = texture(u_heat, uv).rg;
   float h = heat.r;
   vec2 tuv = vec2(uv.x, 1.0 - uv.y);
-  vec2 w = vec2(sin(tuv.y * 21.0 + u_time * 2.3) + sin(tuv.y * 8.0 - u_time * 1.4),
-                cos(tuv.x * 15.0 - u_time * 1.8) + cos(tuv.x * 6.0 + u_time * 1.1));
-  vec2 wuv = tuv + w * u_wobble * h;
-
-  // melted: the letters blurred more the hotter they are (a higher mip level), smoothed with 4 taps
-  float lod = h * u_maxLod;
-  vec2 o = exp2(lod) * 0.5 / u_textSize;
-  float b = 0.25 * (textureLod(u_text, wuv + vec2(o.x, o.y), lod).a + textureLod(u_text, wuv + vec2(-o.x, o.y), lod).a
-                  + textureLod(u_text, wuv + vec2(o.x, -o.y), lod).a + textureLod(u_text, wuv - o, lod).a);
-  float bb = clamp(b * 1.8, 0.0, 1.0);
   float s = textureLod(u_text, tuv, 0.0).a;
 
-  // the letter outline (sharp minus slightly blurred): it glows red while the letters cool down
-  float r = textureLod(u_text, tuv, 1.0 + 2.5 * h).a;
-  float rim = smoothstep(0.08, 0.3, abs(s - r)) * smoothstep(0.03, 0.25, h) * (1.0 - smoothstep(0.6, 0.9, h));
+  float b = s;              // the letters, blurred the more the hotter they are
+  float rim = 0.0;
+  if (h > 0.004) {
+    vec2 w = vec2(sin(tuv.y * 21.0 + u_time * 2.3) + sin(tuv.y * 8.0 - u_time * 1.4),
+                  cos(tuv.x * 15.0 - u_time * 1.8) + cos(tuv.x * 6.0 + u_time * 1.1));
+    b = blurAt(tuv + w * u_wobble * h, 0.6 + u_maxRadius * h * h); // sharp again soon after the heat passes
+    // a thin outline around the letters while they cool down
+    float near = blurAt(tuv, 1.6);
+    rim = smoothstep(0.12, 0.42, abs(s - near)) * smoothstep(0.04, 0.25, h) * (1.0 - smoothstep(0.45, 0.8, h));
+  }
+  float bb = clamp(b * 1.7, 0.0, 1.0);
 
-  float k = smoothstep(0.15, 0.6, h);
+  float k = smoothstep(0.22, 0.75, h);
   vec3 c = mix(vec3(0.93), hotPalette(bb), k);
-  float a = mix(s, smoothstep(0.02, 0.22, bb), k);
-  c = mix(c, vec3(1.0, 0.17, 0.38), rim * 0.9);
-  a = max(a, rim * 0.9) * smoothstep(0.0, 1.0, heat.g);
+  float a = mix(b, smoothstep(0.0, 0.35, bb) * 0.95, k);
+  c = mix(c, vec3(1.0, 0.33, 0.48), rim * 0.7);
+  a = max(a, rim * 0.7);
+
+  vec2 d = min(gl_FragCoord.xy, u_res - gl_FragCoord.xy);
+  a *= smoothstep(0.0, 1.0, heat.g) * smoothstep(0.0, u_fadePx, min(d.x, d.y));
   outColor = vec4(c * a, a);
 }`;
 
@@ -149,20 +169,27 @@ void main() {
   const textCanvas = document.createElement('canvas');
   let heat = [];              // two {tex, fb} for ping-pong
   let ping = 0;
-  let cw = 1, ch = 1, dpr = 1, fontPx = 64, pad = 0;
+  let cw = 1, ch = 1, dpr = 1, fontPx = 64, fade = 0;
   let introStart = -1;
   let introDone = false;
+  let introEnd = -1;
 
-  const PAD = 0.45;           // canvas reaches this many ems beyond the letters (room for the glow)
+  const PAD_X = 1.0;          // room for the glow around the letters, in ems…
+  const PAD_Y = 0.7;
 
   function layout() {
     const cs = getComputedStyle(h1);
     fontPx = parseFloat(cs.fontSize);
-    pad = Math.round(fontPx * PAD);
     const box = h1.getBoundingClientRect();
-    cw = Math.round(box.width + 2 * pad);
-    ch = Math.round(box.height + 2 * pad);
-    canvas.style.cssText = `position:absolute;left:${-pad}px;top:${-pad}px;width:${cw}px;height:${ch}px;pointer-events:none;`;
+    // …but never past the sides of the screen (that would make phones scroll sideways)
+    const vw = document.documentElement.clientWidth;
+    const padL = Math.max(0, Math.round(Math.min(fontPx * PAD_X, box.left)));
+    const padR = Math.max(0, Math.round(Math.min(fontPx * PAD_X, vw - box.right)));
+    const padY = Math.round(fontPx * PAD_Y);
+    cw = Math.round(box.width + padL + padR);
+    ch = Math.round(box.height + 2 * padY);
+    fade = Math.max(6, Math.min(padL, padR, padY) * 0.6);
+    canvas.style.cssText = `position:absolute;left:${-padL}px;top:${-padY}px;width:${cw}px;height:${ch}px;pointer-events:none;`;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(1, Math.round(cw * dpr));
     const h = Math.max(1, Math.round(ch * dpr));
@@ -180,8 +207,8 @@ void main() {
     ctx.textBaseline = 'alphabetic';
     const text = h1.textContent.trim();
     const m = ctx.measureText(text);
-    const y = h / 2 + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
-    ctx.fillText(text, w / 2, y);
+    const y = (padY + box.height / 2) * dpr + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+    ctx.fillText(text, (padL + box.width / 2) * dpr, y);
     gl.bindTexture(gl.TEXTURE_2D, textTex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, textCanvas);
@@ -247,7 +274,7 @@ void main() {
   function introBrush(now) {
     const t = (now - introStart) / 950;            // the sweep takes ~1 s
     if (t < 0) return null;
-    if (t > 1) { introDone = true; return null; }
+    if (t > 1) { introDone = true; introEnd = now; return null; }
     const x = 0.06 + 0.9 * ease(t);
     const y = 0.5 + 0.12 * Math.sin(t * 7.0);
     const p = { x, y };
@@ -281,9 +308,10 @@ void main() {
     const b = brush || { ax: -9, ay: -9, bx: -9, by: -9, amt: 0 };
     gl.uniform2f(sim.u.u_a, b.ax, b.ay);
     gl.uniform2f(sim.u.u_b, b.bx, b.by);
-    gl.uniform1f(sim.u.u_r, (fontPx * 0.42) / ch);
+    gl.uniform1f(sim.u.u_r, (fontPx * (introDone ? 0.42 : 0.5)) / ch);
+    gl.uniform1f(sim.u.u_revealFloor, introEnd < 0 ? 0 : Math.min(1, (now - introEnd) / 600));
     gl.uniform1f(sim.u.u_amt, b.amt * Math.min(1, dt * 60));
-    gl.uniform1f(sim.u.u_decay, Math.exp(-dt * 1.8)); // cools down in about a second
+    gl.uniform1f(sim.u.u_decay, Math.exp(-dt * (introDone ? 2.2 : 5.0))); // the sweep cools fast behind itself
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     brush = null;
 
@@ -301,8 +329,9 @@ void main() {
     gl.uniform1i(draw.u.u_heat, 1);
     gl.uniform2f(draw.u.u_res, canvas.width, canvas.height);
     gl.uniform2f(draw.u.u_textSize, canvas.width, canvas.height);
-    gl.uniform2f(draw.u.u_wobble, (fontPx * 0.05) / cw, (fontPx * 0.05) / ch);
-    gl.uniform1f(draw.u.u_maxLod, Math.log2(Math.max(2, fontPx * dpr * 0.6)));
+    gl.uniform2f(draw.u.u_wobble, (fontPx * 0.035) / cw, (fontPx * 0.035) / ch);
+    gl.uniform1f(draw.u.u_fadePx, fade * dpr);
+    gl.uniform1f(draw.u.u_maxRadius, fontPx * dpr * 0.42); // blur radius at full heat ≈ 0.42 em
     gl.uniform1f(draw.u.u_time, now / 1000);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
@@ -321,6 +350,7 @@ void main() {
     }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       introDone = true;
+      introEnd = performance.now() - 1000;
       layout(); // revealed, no sweep
       wake();
       return;
