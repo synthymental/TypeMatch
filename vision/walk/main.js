@@ -7,6 +7,7 @@
 import { Renderer, EFFECTS } from './gl.js';
 import { Tracker } from './tracker.js';
 import { MotionEstimator } from './motion.js';
+import { detectorFromUrl } from '../detector.js';
 
 const DET_SIZE = 512;          // longest side of the frame sent to the detector
 const DET_MIN_INTERVAL = 50;   // ms, at most ~20 detections a second (battery, heat)
@@ -53,9 +54,6 @@ const state = {
   filter: 'all',
   auto: true,
   running: false,
-  detReady: false,
-  detError: null,
-  delegate: '',
   cam: { x: 0, y: 0 },        // accumulated camera shift, CSS px
   cards: [],                  // frozen objects
   lastAutoFreeze: 0,
@@ -101,101 +99,34 @@ function cover() {
 
 const toScreen = (b) => ({ x: b.x + state.cam.x, y: b.y + state.cam.y, w: b.w, h: b.h });
 
-// ---------------------------------------------------------------- detector worker
+// ---------------------------------------------------------------- detector (in its own thread)
 // ?cpu runs the network on the CPU, ?gpu keeps it on the GPU even when drawing gets slow
-const params = new URLSearchParams(location.search);
-const DET_OPTIONS = { scoreThreshold: 0.35, maxResults: 16 };
-const pending = new Map();
-let worker = null;
-let frameSeq = 0;
-let detBusy = false;
-let lastDetStart = 0;
-const stats = { frames: 0, dets: 0, detMs: 0, fps: 0, detFps: 0 };
-
-function startWorker(cpuOnly) {
-  if (worker) worker.terminate();
-  pending.clear();
-  detBusy = false;
-  state.detReady = false;
-  state.delegate = '';
-  stats.detMs = 0;
-  worker = new Worker(new URL('./detector-worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = onWorkerMessage;
-  worker.onerror = onWorkerError;
-  worker.postMessage({ type: 'init', ...DET_OPTIONS, cpuOnly });
-}
-
-function onWorkerMessage(e) {
-  const msg = e.data;
-  if (msg.type === 'ready') {
-    state.detReady = true;
-    state.delegate = msg.delegate;
-    setIntroStatus(`Model ready (${msg.delegate === 'GPU' ? 'GPU' : 'CPU'})`);
-  } else if (msg.type === 'error' && msg.delegate === 'GPU') {
-    console.warn('[walk] GPU detector failed, trying the CPU:', msg.message);
-    startWorker(true);
-  } else if (msg.type === 'error') {
-    state.detError = msg.message;
+const stats = { frames: 0, dets: 0, fps: 0, detFps: 0 };
+const detector = detectorFromUrl({
+  scoreThreshold: 0.35,
+  maxResults: 16,
+  onReady: (delegate) => setIntroStatus(`Model ready (${delegate})`),
+  onError: () => {
     showIntroError('The detection model could not load. Check the connection and reload the page.');
     toast('Detection model failed to load', 4000);
-    console.error('[walk] detector:', msg.message);
-  } else if (msg.type === 'result') {
-    detBusy = false;
-    const meta = pending.get(msg.id);
-    pending.delete(msg.id);
-    if (!meta || !state.running) return;
-    stats.dets++;
-    stats.detMs = stats.detMs ? stats.detMs * 0.8 + msg.ms * 0.2 : msg.ms;
-    onDetections(msg.detections, meta);
-  }
-}
+  },
+  onSwitch: () => toast('Slow GPU: the detector moves to the CPU', 2500),
+});
 
-function onWorkerError(e) {
-  state.detError = e.message || 'worker error';
-  showIntroError('The detector could not start in this browser.');
-  console.error('[walk] worker', e);
-}
-
-startWorker(params.has('cpu'));
-
-// On some devices the GPU is busy with the network for so long that the picture stutters.
-// The CPU version finds objects a bit less often but leaves the GPU to the drawing.
-let slowWindows = 0;
-function checkDelegate() {
-  if (state.delegate !== 'GPU' || params.has('gpu') || !state.running) return;
-  if (stats.fps < 24 && stats.detMs > 60) slowWindows++;
-  else slowWindows = 0;
-  if (slowWindows >= 4) {
-    slowWindows = 0;
-    startWorker(true);
-    toast('Slow GPU: the detector moves to the CPU', 2500);
-  }
-}
-
+let lastDetStart = 0;
 async function maybeDetect(now) {
-  if (!state.detReady || detBusy || video.readyState < 2) return;
+  if (!detector.ready || detector.busy || video.readyState < 2) return;
   if (now - lastDetStart < DET_MIN_INTERVAL) return;
-  detBusy = true;
   lastDetStart = now;
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-  const k = Math.min(1, DET_SIZE / Math.max(vw, vh));
   // the camera shift at the moment of this frame: boxes are placed in the world with it
-  const meta = { cam: { ...state.cam } };
-  let bitmap;
-  try {
-    bitmap = await createImageBitmap(video, {
-      resizeWidth: Math.round(vw * k), resizeHeight: Math.round(vh * k), resizeQuality: 'low',
-    });
-  } catch {
-    try { bitmap = await createImageBitmap(video); } catch { detBusy = false; return; }
-  }
-  const id = ++frameSeq;
-  pending.set(id, meta);
-  worker.postMessage({ type: 'frame', id, bitmap, ts: now }, [bitmap]);
+  const cam = { ...state.cam };
+  const res = await detector.detect(video, video.videoWidth, video.videoHeight, DET_SIZE);
+  if (!res || !state.running) return;
+  stats.dets++;
+  onDetections(res.detections, cam);
 }
 
-function onDetections(detections, meta) {
+function onDetections(detections, cam) {
   const L = cover();
   const allow = FILTERS[state.filter];
   const dets = [];
@@ -204,8 +135,8 @@ function onDetections(detections, meta) {
     dets.push({
       label: d.label,
       score: d.score,
-      x: L.ox + d.x * L.dw - meta.cam.x,
-      y: L.oy + d.y * L.dh - meta.cam.y,
+      x: L.ox + d.x * L.dw - cam.x,
+      y: L.oy + d.y * L.dh - cam.y,
       w: d.w * L.dw,
       h: d.h * L.dh,
     });
@@ -241,7 +172,7 @@ async function startCamera() {
   ui.intro.classList.add('hidden');
   ui.hud.classList.remove('hidden');
   ui.stats.classList.remove('hidden');
-  if (!state.detReady) toast(state.detError ? 'Detection model failed to load' : 'Loading the model…', 2500);
+  if (!detector.ready) toast(detector.failed ? 'Detection model failed to load' : 'Loading the model…', 2500);
   keepScreenOn();
   watchVideoFrames();
   requestAnimationFrame(frame);
@@ -327,7 +258,7 @@ function freezeAll() {
   let n = 0;
   for (const t of tracker.visible()) if (t.alpha > 0.5 && freeze(t, now)) n++;
   flashUntil = now + 120;
-  if (!n) toast(state.detReady ? 'Nothing in view yet' : 'The model is still loading', 1400);
+  if (!n) toast(detector.ready ? 'Nothing in view yet' : 'The model is still loading', 1400);
 }
 
 function autoFreeze(now) {
@@ -518,11 +449,11 @@ function updateStats(now, nLive) {
   stats.frames = 0;
   stats.dets = 0;
   statsLast = now;
-  const det = state.detReady
-    ? `${state.delegate} · ${stats.detFps.toFixed(0)} det/s · ${stats.detMs.toFixed(0)} ms`
-    : (state.detError ? 'model failed' : 'loading model…');
+  const det = detector.ready
+    ? `${detector.delegate} · ${stats.detFps.toFixed(0)} det/s · ${detector.ms.toFixed(0)} ms`
+    : (detector.failed ? 'model failed' : 'loading model…');
   ui.stats.textContent = `${det}\n${stats.fps.toFixed(0)} fps · ${nLive} live · ${state.cards.length} frozen`;
-  checkDelegate();
+  if (state.running) detector.checkSpeed(stats.fps);
 }
 
 // ---------------------------------------------------------------- photo & video
@@ -649,4 +580,4 @@ ui.filters.querySelectorAll('[data-filter]').forEach((btn) => {
 });
 
 // handy for debugging from the console
-window.__walk = { state, tracker, stats };
+window.__walk = { state, tracker, stats, detector };

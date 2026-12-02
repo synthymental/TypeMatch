@@ -11,7 +11,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/](https://synthymental.com/) | `index.html` | Main page with the list of tools |
 | [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **signal** — image dithering tool |
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
-| [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection with ml5 COCO-SSD |
+| [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection (MediaPipe EfficientDet-Lite0 in a worker, shared with walk) |
 | [/vision/walk](https://synthymental.com/vision/walk/) | `vision/walk/` | **walk** (MVP, not on the main page yet) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
@@ -62,8 +62,8 @@ Plain ES modules, no p5:
 
 ```
 main.js              camera, main loop, freezing, overlay (boxes and labels), photo / video export
-detector-worker.js   MediaPipe Tasks Vision ObjectDetector (EfficientDet-Lite0, 80 COCO classes)
-                     in a module worker, so the network never blocks the drawing
+../detector.js       shared with vision/: runs ../detector-worker.js (MediaPipe ObjectDetector,
+                     EfficientDet-Lite0, 80 COCO classes) in a module worker, GPU → CPU fallback
 tracker.js           keeps IDs between detections (class + overlap / distance), smooths the boxes
 motion.js            camera motion from the picture itself (tiny grey frame, block matching),
                      so frozen objects stay where they were in the world while the phone pans

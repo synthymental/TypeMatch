@@ -8,8 +8,13 @@ let isMediaReady = false;
 let isProcessing = false;
 let isDetecting = false;
 
-let detector;
+// The network runs in its own thread (../vision/detector.js + detector-worker.js), so the page
+// never freezes while the model loads or thinks. ?cpu / ?gpu pick where it runs.
+let detector = null;
 let detections = [];
+let sourceGen = 0;          // bumped on every new source, so late results for an old one are dropped
+let imageDetected = false;  // a still image is detected once
+let lastSpeedCheck = 0;
 
 let ui = {};
 let objectSettings = {};
@@ -28,10 +33,30 @@ let canvasElement;
 
 let drawSourceX = 0, drawSourceY = 0, drawSourceWidth = 0, drawSourceHeight = 0;
 
-function modelIsReady() {
-    console.log('Model is loaded!');
+function modelIsReady(delegate) {
+    console.log(`Model is loaded (${delegate})`);
     isModelReady = true;
     if (!sourceType && !statusIsError) updateStatusText('Choose a source: webcam, video or image');
+}
+
+function modelFailed() {
+    isModelReady = false;
+    if (!isMediaReady) updateStatusText('The detection model could not load. Check the connection and reload the page.', true);
+}
+
+// detections come back as 0..1 boxes; the drawing code works in source pixels
+function runDetection(source, sw, sh) {
+    const gen = sourceGen;
+    isDetecting = true;
+    detector.detect(source, sw, sh, 640).then((res) => {
+        isDetecting = false;
+        if (!res || gen !== sourceGen) return;
+        detections = res.detections.map((d) => ({
+            label: d.label, confidence: d.score,
+            x: d.x * sw, y: d.y * sh, width: d.w * sw, height: d.h * sh,
+        }));
+        if (sourceType === 'image') imageDetected = true;
+    });
 }
 
 function mediaIsReady() {
@@ -44,15 +69,7 @@ function mediaIsReady() {
     isMediaReady = true;
     setUIEnabled(true);
     calculateSourceDrawParameters();
-    
-    if (sourceType === 'image') {
-        isDetecting = true;
-        detector.detect(imageSource, (err, results) => {
-            if (err) console.error(err);
-            detections = results || [];
-            isDetecting = false;
-        });
-    }
+    if (!isModelReady && !statusIsError) updateStatusText('Loading the detection model…');
 }
 
 function calculateSourceDrawParameters() {
@@ -76,9 +93,13 @@ function setup() {
     canvas.parent(canvasContainer);
     pixelDensity(1);
     canvasElement = canvas.elt;
-    detector = ml5.objectDetector('cocossd', modelIsReady);
     setupUI();
     updateStatusText('Loading the detection model…');
+    import('./detector.js')
+        .then(({ detectorFromUrl }) => {
+            detector = detectorFromUrl({ scoreThreshold: 0.35, maxResults: 20, onReady: modelIsReady, onError: modelFailed });
+        })
+        .catch((err) => { console.error(err); modelFailed(); });
 }
 
 function setupUI() {
@@ -191,6 +212,8 @@ function resetSource() {
     if (imageSource) { imageSource = null; }
     if (currentObjectURL) { URL.revokeObjectURL(currentObjectURL); currentObjectURL = null; }
     detections = [];
+    sourceGen++;
+    imageDetected = false;
     isMediaReady = false;
     isDetecting = false;
     sourceType = null;
@@ -208,18 +231,18 @@ function draw() {
     background(backgroundColor);
     if (!isMediaReady) { drawStatus(); return; }
 
-    // Стабильная циклическая детекция для видео
-    if ((sourceType === 'webcam' || sourceType === 'file') && !isDetecting) {
-        // Усиленная проверка готовности видео. readyState >= 3 означает, что есть данные для текущего и будущего кадра.
-        if (video && video.elt && video.elt.readyState >= 3) {
-            isDetecting = true;
-            detector.detect(video, (error, results) => {
-                if (error) console.error(error);
-                // Защита от некорректных результатов
-                detections = results || [];
-                isDetecting = false;
-            });
+    // Detection runs in a worker: ask for the next one as soon as the previous is back
+    if (detector && detector.ready && !isDetecting) {
+        if (sourceType === 'image' && !imageDetected) {
+            runDetection(imageSource.canvas, imageSource.width, imageSource.height);
+        } else if ((sourceType === 'webcam' || sourceType === 'file') && video && video.elt && video.elt.readyState >= 2) {
+            runDetection(video.elt, video.elt.videoWidth, video.elt.videoHeight);
         }
+    }
+    // the GPU version of the network moves to the CPU if it makes the page stutter
+    if (detector && sourceType !== 'image' && millis() - lastSpeedCheck > 500) {
+        lastSpeedCheck = millis();
+        detector.checkSpeed(frameRate());
     }
 
     const sourceMedia = sourceType === 'image' ? imageSource : video;
@@ -250,6 +273,7 @@ function draw() {
         image(sourceMedia, drawSourceX, drawSourceY, drawSourceWidth, drawSourceHeight);
         drawDetections();
     }
+    if (!isModelReady) drawStatus(); // "loading the model…" over the picture
 }
 
 function drawBoundingBox(object) {

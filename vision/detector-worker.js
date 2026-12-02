@@ -1,16 +1,17 @@
-// walk — object detector running in its own thread (module worker), so the camera
-// and the effects keep drawing at full speed while the network thinks.
+// vision — object detector running in its own thread (module worker), so the page
+// keeps drawing and stays responsive while the network loads and thinks.
 // MediaPipe Tasks Vision ObjectDetector (EfficientDet-Lite0, 80 COCO classes).
+// Used by vision/ and vision/walk/ through detector.js.
 //
 // main → worker: {type:'init', scoreThreshold, maxResults, cpuOnly}
 //                {type:'frame', id, bitmap, ts}       (bitmap is transferred)
 // worker → main: {type:'ready', delegate} | {type:'error', message, delegate}
-//
-// One detector per worker: MediaPipe loads its wasm loader once per thread, so a second
-// detector (say, CPU after GPU failed) cannot be created here. The page starts a fresh
-// worker with cpuOnly instead.
 //                {type:'result', id, ms, detections:[{label, score, x, y, w, h}]}
 //                (boxes normalized 0..1 to the frame)
+//
+// One detector per worker: MediaPipe loads its wasm loader once per thread, so a second
+// detector (say, CPU after GPU failed) cannot be created here. detector.js starts a fresh
+// worker with cpuOnly instead.
 
 const MP_VERSION = '1.2.3';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -70,7 +71,7 @@ function detect({ id, bitmap, ts }) {
       };
     });
   } catch (err) {
-    console.warn('[walk] detect failed', err);
+    console.warn('[vision] detect failed', err);
   } finally {
     bitmap.close();
   }
@@ -84,7 +85,7 @@ self.onmessage = async (e) => {
       const delegate = await init(msg);
       self.postMessage({ type: 'ready', delegate });
     } catch (err) {
-      console.warn('[walk] detector init failed', err);
+      console.warn('[vision] detector init failed', err);
       self.postMessage({ type: 'error', message: String((err && err.message) || err), delegate: msg.cpuOnly ? 'CPU' : 'GPU' });
     }
   } else if (msg.type === 'frame') {
