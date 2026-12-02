@@ -9,9 +9,9 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | URL | Source | What it is |
 |---|---|---|
 | [/](https://synthymental.com/) | `index.html` | Main page with the list of tools |
-| [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **Signal v3** — image dithering tool |
+| [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **signal** — image dithering tool |
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
-| [/vision](https://synthymental.com/vision) | `vision/` | **Vision v1** — object detection with ml5 COCO-SSD |
+| [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection with ml5 COCO-SSD |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image around with WASD, it leaves a trail (formerly IMGracing) |
 | [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text and images, PNG / video export |

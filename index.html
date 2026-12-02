@@ -17,7 +17,7 @@
     <meta name="description" content="Free browser tools by synthymental: dithering, kinetic type, flexible grids, hand-tracking toys and more.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="synthymental">
-    <meta property="og:title" content="synthymental — tools">
+    <meta property="og:title" content="synthymental — playground">
     <meta property="og:description" content="Free browser tools by synthymental: dithering, kinetic type, flexible grids, hand-tracking toys and more.">
     <meta property="og:url" content="https://synthymental.com/">
     <meta property="og:image" content="https://synthymental.com/assets/previews/preview-flexit.jpg">
@@ -140,7 +140,7 @@
             }
 
             h1 {
-                font-size: 64px;
+                font-size: min(64px, 16vw); /* "playground" fits narrow phones */
                 margin-bottom: 1rem;
             }
 
@@ -187,11 +187,11 @@
         <a href="https://www.instagram.com/synthymental/" class="synthymental-link">@synthymental</a>
     </div>
 
-    <h1>tools</h1>
+    <h1>playground</h1>
 
     <ul>
         <li>
-            <a class="tool" href="https://synthymental.com/signal"><span class="name">signal v3</span><span class="desc">dithering for photos and webcam</span></a>
+            <a class="tool" href="https://synthymental.com/signal"><span class="name">signal</span><span class="desc">dithering for photos and webcam</span></a>
             <div class="preview" style="background-image: url('assets/previews/preview-signal.png');"></div>
         </li>
         <li>
@@ -207,7 +207,7 @@
             <div class="preview" style="background-image: url('assets/previews/preview-pewpew.png');"></div>
         </li>
         <li>
-            <a class="tool" href="https://synthymental.com/vision"><span class="name">vision v1</span><span class="desc">object detection for photos, video and webcam</span></a>
+            <a class="tool" href="https://synthymental.com/vision"><span class="name">vision</span><span class="desc">object detection for photos, video and webcam</span></a>
             <div class="preview" style="background-image: url('assets/previews/preview-vision.jpg');"></div>
         </li>
         <li>
