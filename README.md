@@ -12,6 +12,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **signal** — image dithering tool |
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
 | [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection with ml5 COCO-SSD |
+| [/vision/walk](https://synthymental.com/vision/walk/) | `vision/walk/` | **walk** (MVP, not on the main page yet) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
 | [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text (5 fonts), images and the camera, PNG / video export |
@@ -53,6 +54,25 @@ Building blocks: `.top-links` (← Back / synthymental), `.content` > `.sidebar`
 `.button-row` / `.button` (`.primary`, `.active`), `.text-input`, `.select`, `.color-row`, `.check`,
 `.hint`, `.footer`, and `details.advanced` for a collapsible "Advanced" panel.
 Used by flex it, racimg, pewpew, vision and heavy mental font. Signal keeps its own inline copy.
+`vision/walk` is a full-screen camera app and has its own inline styles.
+
+### vision/walk
+
+Plain ES modules, no p5:
+
+```
+main.js              camera, main loop, freezing, overlay (boxes and labels), photo / video export
+detector-worker.js   MediaPipe Tasks Vision ObjectDetector (EfficientDet-Lite0, 80 COCO classes)
+                     in a module worker, so the network never blocks the drawing
+tracker.js           keeps IDs between detections (class + overlap / distance), smooths the boxes
+motion.js            camera motion from the picture itself (tiny grey frame, block matching),
+                     so frozen objects stay where they were in the world while the phone pans
+gl.js                WebGL2: camera through the effect shader, frozen objects, trails feedback
+```
+
+The detector runs on the GPU and moves to the CPU by itself if the drawing gets slow.
+`?cpu` forces the CPU, `?gpu` keeps the GPU. The top-right corner shows the speed
+(detections per second, ms per detection, frames per second).
 
 ## Running locally
 
