@@ -92,6 +92,17 @@ export class Tracker {
 
     this.tracks = this.tracks.filter((t) =>
       t.misses <= MAX_MISSES && now - t.lastSeen <= MAX_UNSEEN_MS && (t.confirmed || t.misses < 2));
+
+    // two tracks that ended up on the same object: keep the older ID
+    const drop = new Set();
+    for (let i = 0; i < this.tracks.length; i++) {
+      for (let j = i + 1; j < this.tracks.length; j++) {
+        const a = this.tracks[i], b = this.tracks[j];
+        if (a.label !== b.label || drop.has(a) || drop.has(b)) continue;
+        if (iou(a.target, b.target) > 0.5) drop.add(a.id < b.id ? b : a);
+      }
+    }
+    if (drop.size) this.tracks = this.tracks.filter((t) => !drop.has(t));
   }
 
   // every frame: ease the drawn box toward the target, fade in/out, forget the long-unseen

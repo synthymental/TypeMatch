@@ -112,6 +112,7 @@
         }
 
         .card-media {
+            position: relative;
             display: block;
             overflow: hidden;
             border-radius: 18px;
@@ -137,6 +138,20 @@
             align-items: flex-start;
             gap: 3px;
             padding: 14px 8px 6px;
+        }
+
+        .badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            z-index: 1;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background-color: #ff3b3b;
+            color: #000;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1;
         }
 
         .card .name {
@@ -219,13 +234,17 @@
     <h1>playground</h1>
 
     <main class="grid">
+        <a class="card" href="https://synthymental.com/flexit">
+            <span class="card-media"><span class="badge">New</span><img src="assets/previews/preview-flexit.jpg" alt="flex it — grid of letter keys" loading="lazy"></span>
+            <span class="card-text"><span class="name">flex it</span><span class="desc">flexible noise grid for text and images</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/walk/">
+            <span class="card-media"><span class="badge">New</span><img src="assets/previews/preview-walk.jpg" alt="walk — a car tracked by the phone camera, the world around it a grey mosaic" loading="lazy"></span>
+            <span class="card-text"><span class="name">walk</span><span class="desc">walk with the camera, freeze what it tracks</span></span>
+        </a>
         <a class="card" href="https://synthymental.com/signal">
             <span class="card-media"><img src="assets/previews/preview-signal.png" alt="signal — dithered portrait" loading="lazy"></span>
             <span class="card-text"><span class="name">signal</span><span class="desc">dithering for photos and webcam</span></span>
-        </a>
-        <a class="card" href="https://synthymental.com/flexit">
-            <span class="card-media"><img src="assets/previews/preview-flexit.jpg" alt="flex it — grid of letter keys" loading="lazy"></span>
-            <span class="card-text"><span class="name">flex it</span><span class="desc">flexible noise grid for text and images</span></span>
         </a>
         <a class="card" href="https://synthymental.com/racimg">
             <span class="card-media"><img src="assets/previews/preview-racimg.jpg" alt="racimg — car trail in a figure eight" loading="lazy"></span>
@@ -234,10 +253,6 @@
         <a class="card" href="https://synthymental.com/pewpew">
             <span class="card-media"><img src="assets/previews/preview-pewpew.jpg" alt="pewpew — letters P, E, W flying out" loading="lazy"></span>
             <span class="card-text"><span class="name">pewpew</span><span class="desc">shoot letters out of your finger · camera</span></span>
-        </a>
-        <a class="card" href="https://synthymental.com/walk/">
-            <span class="card-media"><img src="assets/previews/preview-walk.jpg" alt="walk — a car tracked by the phone camera, the world around it a grey mosaic" loading="lazy"></span>
-            <span class="card-text"><span class="name">walk</span><span class="desc">walk with the camera, freeze what it tracks</span></span>
         </a>
         <a class="card" href="https://synthymental.com/HMF.js/">
             <span class="card-media"><img src="assets/previews/preview-hmf.png" alt="heavy mental font — metal lettering" loading="lazy"></span>

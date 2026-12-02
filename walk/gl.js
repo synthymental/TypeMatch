@@ -100,12 +100,16 @@ uniform vec2 u_sizePx;
 uniform float u_border;
 uniform float u_alpha;
 uniform float u_flash;
+uniform float u_fade;      // echo: 0 fresh … 1 cooled down to a tinted grey
 in vec2 v_uv;
 out vec4 outColor;
 void main() {
   vec2 px = v_uv * u_sizePx;
   float e = min(min(px.x, px.y), min(u_sizePx.x - px.x, u_sizePx.y - px.y));
-  vec3 c = mix(texture(u_tex, v_uv).rgb, vec3(1.0), u_flash);
+  vec3 t = texture(u_tex, v_uv).rgb;
+  float g = dot(t, vec3(0.299, 0.587, 0.114));
+  vec3 cool = mix(vec3(g), u_color * (0.3 + 0.9 * g), 0.55);
+  vec3 c = mix(mix(t, cool, u_fade), vec3(1.0), u_flash);
   c = mix(u_color, c, step(u_border, e));
   outColor = vec4(c, u_alpha);
 }`;
@@ -250,7 +254,7 @@ export class Renderer {
     this.gl.deleteTexture(t);
   }
 
-  // opts: {mode, cover:[sx,sy,ox,oy], boxes:[[x0,y0,x1,y1] p-space], cards:[{tex, rect, sizePx, color, alpha, flash}],
+  // opts: {mode, cover:[sx,sy,ox,oy], boxes:[[x0,y0,x1,y1] p-space], cards:[{tex, rect, sizePx, color, alpha, flash, fade}],
   //        trailAmount, time, pixelRatio}
   render(opts) {
     const gl = this.gl;
@@ -297,6 +301,7 @@ export class Renderer {
         gl.uniform3fv(c.u.u_color, hexToRgb(card.color));
         gl.uniform1f(c.u.u_alpha, card.alpha);
         gl.uniform1f(c.u.u_flash, card.flash);
+        gl.uniform1f(c.u.u_fade, card.fade || 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       gl.disable(gl.BLEND);

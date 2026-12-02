@@ -11,17 +11,25 @@ import { detectorFromUrl } from './detector.js';
 
 const DET_SIZE = 512;          // longest side of the frame sent to the detector
 const DET_MIN_INTERVAL = 50;   // ms, at most ~20 detections a second (battery, heat)
-const MAX_CARDS = 30;          // frozen objects kept at once (oldest go first)
-const AUTO_EVERY = 2500;       // ms, an object is frozen again at most this often…
-const AUTO_GAP = 300;          // …and at most one auto-freeze per this many ms overall
+const MAX_CARDS = 40;          // frozen objects kept at once (oldest go first)
+const AUTO_EVERY = 1200;       // ms, a moving object is frozen again at most this often…
+const AUTO_GAP = 200;          // …and at most one auto-freeze per this many ms overall
+const REC_MAX_PIXELS = 0.6e6;  // video is recorded smaller than the screen, so phones keep up at 30 fps
+const REC_FPS = 30;
 const TRAIL_AMOUNT = 0.16;     // how fast the "trails" effect forgets (lower = longer trails)
 
-const FILTERS = {
-  all: null,
-  people: ['person'],
-  vehicles: ['bicycle', 'car', 'motorcycle', 'bus', 'train', 'truck', 'boat', 'airplane'],
-  animals: ['bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'],
-};
+// what the chips at the bottom switch on and off; "things" is everything else (cups, chairs, …)
+const VEHICLES = ['bicycle', 'car', 'motorcycle', 'bus', 'train', 'truck', 'boat', 'airplane'];
+const ANIMALS = ['bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe'];
+function categoryOf(label) {
+  if (label === 'person') return 'people';
+  if (VEHICLES.includes(label)) return 'vehicles';
+  if (ANIMALS.includes(label)) return 'animals';
+  return 'things';
+}
+
+// echo: frozen objects cool down (lose colour, take the class tint) and fade away after this long
+const ECHO_STEPS = [8000, 3000, 0]; // ms; 0 = they stay until "clear"
 
 const PALETTE = ['#ff3860', '#3dd6ff', '#7dff6a', '#ffdd57', '#b77dff', '#ff9933', '#00e0b8', '#ff6ad5'];
 const CLASS_COLORS = {
@@ -46,12 +54,13 @@ const ui = {
   intro: $('intro'), introStatus: $('intro-status'), start: $('btn-start'),
   hud: $('hud'), stats: $('stats'), toast: $('toast'),
   effect: $('btn-effect'), auto: $('btn-auto'), shutter: $('btn-shutter'), clear: $('btn-clear'),
-  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'),
+  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'), echo: $('btn-echo'),
 };
 
 const state = {
   effect: 'reveal',
-  filter: 'all',
+  classes: { people: true, vehicles: true, animals: true, things: true },
+  echo: ECHO_STEPS[0],
   auto: true,
   running: false,
   cam: { x: 0, y: 0 },        // accumulated camera shift, CSS px
@@ -128,10 +137,9 @@ async function maybeDetect(now) {
 
 function onDetections(detections, cam) {
   const L = cover();
-  const allow = FILTERS[state.filter];
   const dets = [];
-  for (const d of detections) {
-    if (allow && !allow.includes(d.label)) continue;
+  for (const d of mergeDuplicates(detections)) {
+    if (!state.classes[categoryOf(d.label)]) continue;
     dets.push({
       label: d.label,
       score: d.score,
@@ -262,12 +270,50 @@ function autoFreeze(now) {
     if (t.freezeBox) {
       const f = t.freezeBox;
       const moved = Math.hypot(d.x + d.w / 2 - (f.x + f.w / 2), d.y + d.h / 2 - (f.y + f.h / 2));
-      if (moved < 0.6 * Math.max(d.w, d.h)) continue;
+      if (moved < 0.4 * Math.max(d.w, d.h)) continue;
     }
     const s = toScreen(d);
     if (s.x < 0 || s.y < 0 || s.x + s.w > W || s.y + s.h > H) continue; // only whole objects
     if (freeze(t, now)) { state.lastAutoFreeze = now; return; }
   }
+}
+
+// 0 = just frozen … 1 = gone (always 0 when the echo is off)
+function echoAge(c, now) {
+  return state.echo ? Math.min(1, (now - c.born) / state.echo) : 0;
+}
+function smoothstep(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+function cardAlpha(c, now) {
+  const fadeIn = Math.min(1, 0.4 + (now - c.born) / 200);
+  return fadeIn * (1 - smoothstep(0.35, 1, echoAge(c, now)));
+}
+
+function iou(a, b) {
+  const x0 = Math.max(a.x, b.x), y0 = Math.max(a.y, b.y);
+  const x1 = Math.min(a.x + a.w, b.x + b.w), y1 = Math.min(a.y + a.h, b.y + b.h);
+  const inter = Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+  return inter / (a.w * a.h + b.w * b.h - inter || 1);
+}
+
+// The detector sometimes returns two boxes for one thing: the same class twice, one box
+// inside the other, or two classes for the same object (dining table / bench).
+// Keep the most confident one.
+function mergeDuplicates(dets) {
+  const kept = [];
+  for (const d of dets.slice().sort((a, b) => b.score - a.score)) {
+    const dup = kept.some((k) => {
+      const o = iou(k, d);
+      if (k.label !== d.label) return o > 0.6;
+      const inter = o * (k.w * k.h + d.w * d.h) / (1 + o);
+      const inside = inter / Math.min(k.w * k.h, d.w * d.h);
+      return o > 0.4 || (inside > 0.8 && o > 0.2);
+    });
+    if (!dup) kept.push(d);
+  }
+  return kept;
 }
 
 function clearCards() {
@@ -313,8 +359,21 @@ function frame(now) {
   tracker.step(dt, now);
   autoFreeze(now);
 
+  if (state.echo) {
+    state.cards = state.cards.filter((c) => {
+      if (now - c.born < state.echo) return true;
+      renderer.deleteTexture(c.tex);
+      return false;
+    });
+  }
+
   const live = draw(now);
-  if (recorder) composite(recorder.ctx, recorder.canvas);
+  // a frame for the video every 1/30 s (drawing it every screen frame only costs time)
+  if (recorder && now - recorder.lastFrame >= 1000 / REC_FPS - 4) {
+    recorder.lastFrame = now;
+    composite(recorder.ctx, recorder.canvas);
+    if (recorder.track) recorder.track.requestFrame();
+  }
   updateStats(now, live.length);
 }
 
@@ -337,7 +396,8 @@ function draw(now) {
       rect: [b.x / W, b.y / H, (b.x + b.w) / W, (b.y + b.h) / H],
       sizePx: [b.w * ratio, b.h * ratio],
       color: c.color,
-      alpha: Math.min(1, 0.4 + age / 200),
+      alpha: cardAlpha(c, now),
+      fade: smoothstep(0, 0.6, echoAge(c, now)),
       flash: Math.max(0, 1 - age / 260) * 0.85,
     });
   }
@@ -385,24 +445,26 @@ function drawOverlay(now, live) {
   octx.setLineDash([3, 4]);
   octx.lineWidth = 1;
   for (const list of byId.values()) {
-    if (list.length < 2) continue;
-    octx.globalAlpha = 0.7;
     octx.strokeStyle = list[0].color;
-    octx.beginPath();
-    list.forEach((c, i) => {
-      const b = toScreen(c.world);
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      if (i) octx.lineTo(cx, cy); else octx.moveTo(cx, cy);
-    });
-    octx.stroke();
+    for (let i = 1; i < list.length; i++) {
+      const a = toScreen(list[i - 1].world);
+      const b = toScreen(list[i].world);
+      octx.globalAlpha = 0.7 * Math.min(cardAlpha(list[i - 1], now), cardAlpha(list[i], now));
+      octx.beginPath();
+      octx.moveTo(a.x + a.w / 2, a.y + a.h / 2);
+      octx.lineTo(b.x + b.w / 2, b.y + b.h / 2);
+      octx.stroke();
+    }
   }
   octx.setLineDash([]);
 
-  // frozen cards: small tag on top
+  // frozen cards: small tag on top (not when the live box of the same object sits right there)
   for (const c of state.cards) {
     const b = toScreen(c.world);
     if (b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0) continue;
-    tag(`${c.label} #${c.id}`, b.x, b.y, c.color, 0.9);
+    if (live.some((t) => t.id === c.id && iou(t.display, c.world) > 0.3)) continue;
+    const a = cardAlpha(c, now);
+    if (a > 0.15) tag(`${c.label} #${c.id}`, b.x, b.y, c.color, 0.9 * a);
   }
 
   // live objects: corner brackets + label
@@ -487,15 +549,24 @@ function toggleRecording() {
   if (recorder) { recorder.rec.stop(); return; }
   if (typeof MediaRecorder === 'undefined') { toast('This browser cannot record video', 2000); return; }
   const canvas = document.createElement('canvas');
-  canvas.width = glCanvas.width;
-  canvas.height = glCanvas.height;
+  const k = Math.min(1, Math.sqrt(REC_MAX_PIXELS / (glCanvas.width * glCanvas.height)));
+  canvas.width = Math.round((glCanvas.width * k) / 2) * 2; // H.264 wants even sizes
+  canvas.height = Math.round((glCanvas.height * k) / 2) * 2;
   const ctx = canvas.getContext('2d');
   composite(ctx, canvas);
   const mime = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
     .find((t) => MediaRecorder.isTypeSupported(t));
+  // captureStream(30) drops frames that come a hair sooner than 1/30 s after the last one,
+  // which halves the frame rate; with captureStream(0) + requestFrame() every drawn frame is kept
+  let stream = canvas.captureStream(0);
+  let track = stream.getVideoTracks()[0];
+  if (!track || typeof track.requestFrame !== 'function') {
+    stream = canvas.captureStream(REC_FPS);
+    track = null;
+  }
   let rec;
   try {
-    rec = new MediaRecorder(canvas.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined);
+    rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6e6 } : undefined);
   } catch (err) {
     console.error(err);
     toast('Recording is not supported here', 2000);
@@ -513,7 +584,7 @@ function toggleRecording() {
     if (blob.size) saveFile(blob, `walk-${stamp()}.${type.includes('mp4') ? 'mp4' : 'webm'}`);
   };
   rec.start(1000);
-  recorder = { rec, canvas, ctx, started: performance.now() };
+  recorder = { rec, canvas, ctx, track, started: performance.now(), lastFrame: 0 };
   ui.rec.classList.add('recording');
   const tick = () => {
     if (!recorder) return;
@@ -608,12 +679,20 @@ ui.auto.addEventListener('click', () => {
   ui.auto.classList.toggle('on', state.auto);
   toast(state.auto ? 'Auto-freeze on' : 'Auto-freeze off', 1000);
 });
-ui.filters.querySelectorAll('[data-filter]').forEach((btn) => {
+ui.filters.querySelectorAll('[data-cat]').forEach((btn) => {
   btn.addEventListener('click', () => {
-    state.filter = btn.dataset.filter;
-    ui.filters.querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('on', b === btn));
-    tracker.clear();
+    const cat = btn.dataset.cat;
+    state.classes[cat] = !state.classes[cat];
+    btn.classList.toggle('on', state.classes[cat]);
+    tracker.tracks = tracker.tracks.filter((t) => state.classes[categoryOf(t.label)]);
   });
+});
+const echoLabel = (ms) => (ms ? `echo ${ms / 1000}s` : 'echo ∞');
+ui.echo.textContent = echoLabel(state.echo);
+ui.echo.addEventListener('click', () => {
+  state.echo = ECHO_STEPS[(ECHO_STEPS.indexOf(state.echo) + 1) % ECHO_STEPS.length];
+  ui.echo.textContent = echoLabel(state.echo);
+  toast(state.echo ? `Frozen objects fade after ${state.echo / 1000} s` : 'Frozen objects stay until "clear"', 1400);
 });
 
 // handy for debugging from the console
