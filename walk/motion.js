@@ -1,8 +1,18 @@
-// walk — how far the picture moved since the previous camera frame.
+// walk — how the picture moved since the previous camera frame.
 // The frame is shrunk to ~96 px, turned grey, and compared with the previous one at
 // many small shifts (coarse, then fine with sub-pixel refinement). The best shift is
 // the camera motion; frozen objects are moved by it so they stay "where they were"
-// in the world while the phone pans. Costs about a millisecond per frame.
+// in the world while the phone pans.
+//
+// Zoom (walking forward / backward): the left, right, top and bottom parts of the frame
+// are matched separately against a frame ZOOM_LAG frames back. When the camera moves
+// forward the picture expands: the left part slides left, the right part slides right.
+// (u_right − u_left) / (distance between the parts) = zoom − 1. A few frames of baseline
+// make the shift big enough to measure at this tiny size. Costs about a millisecond per frame.
+
+const ZOOM_LAG = 6;            // frames between the compared pictures
+const ZOOM_DEADZONE = 0.004;   // |log zoom| over ZOOM_LAG frames below this = standing still
+const ZOOM_MAX = 0.12;         // |log zoom| over ZOOM_LAG frames above this = a glitch, ignored
 
 function grayBlur(data, W, H, out, tmp) {
   for (let i = 0, p = 0; i < W * H; i++, p += 4) {
@@ -74,6 +84,41 @@ function search(cur, prev, W, H, R, cu, cv) {
   return { sad, n, best, bi: bu, bj: bv, u: cu + bu - R, v: cv + bv - R };
 }
 
+// best shift of one part of the picture (rx0..rx1 × ry0..ry1, in pixels) around (cu, cv);
+// → {u, v} with sub-pixel precision, or null when the match is not clear
+function searchRegion(cur, prev, W, H, R, cu, cv, rx0, rx1, ry0, ry1) {
+  const B = R + Math.max(Math.abs(cu), Math.abs(cv)) + 1;
+  const x0 = Math.max(B, rx0), x1 = Math.min(W - B, rx1);
+  const y0 = Math.max(B, ry0), y1 = Math.min(H - B, ry1);
+  if (x1 - x0 < 6 || y1 - y0 < 6) return null;
+  const n = 2 * R + 1;
+  const sad = new Float32Array(n * n);
+  let best = Infinity, bi = 0, bj = 0, sum = 0;
+  for (let j = 0; j < n; j++) {
+    const v = cv + j - R;
+    for (let i = 0; i < n; i++) {
+      const u = cu + i - R;
+      let s = 0;
+      for (let y = y0; y < y1; y++) {
+        const rc = y * W;
+        const rp = (y - v) * W - u;
+        for (let x = x0; x < x1; x++) {
+          const d = cur[rc + x] - prev[rp + x];
+          s += d < 0 ? -d : d;
+        }
+      }
+      sad[j * n + i] = s;
+      sum += s;
+      if (s < best) { best = s; bi = i; bj = j; }
+    }
+  }
+  if (best > 0.85 * (sum / sad.length)) return null; // flat or repetitive: no reliable shift
+  if (bi === 0 || bi === n - 1 || bj === 0 || bj === n - 1) return null; // the true shift is outside the range
+  const u = cu + bi - R + subpixel(sad[bj * n + bi - 1], sad[bj * n + bi], sad[bj * n + bi + 1]);
+  const v = cv + bj - R + subpixel(sad[(bj - 1) * n + bi], sad[bj * n + bi], sad[(bj + 1) * n + bi]);
+  return { u, v, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+}
+
 function subpixel(a, b, c) {
   const den = a - 2 * b + c;
   if (den <= 1e-6) return 0;
@@ -87,15 +132,58 @@ export class MotionEstimator {
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.prev = null;
     this.prevHalf = null;
+    this.hist = [];            // last frames: {img, u, v} (u, v = shift into this frame, px)
   }
 
   reset() {
     this.prev = null;
     this.prevHalf = null;
+    this.hist = [];
   }
 
-  // → {dx, dy, ok}: shift of the picture as a fraction of the frame width / height
+  // → {dx, dy, ok, zoom}: shift of the picture as a fraction of the frame width / height,
+  //   and how much it grew since the previous frame (1 = not at all, >1 = walking forward)
   update(source, sw, sh) {
+    const r = this.updateShift(source, sw, sh);
+    r.zoom = 1;
+    if (!r.ok) { this.hist = []; return r; }
+    // keep the frame and the shift that led to it
+    this.hist.push({ img: this.prev, u: r.dx * this.canvas.width, v: r.dy * this.canvas.height });
+    if (this.hist.length > ZOOM_LAG + 1) this.hist.shift();
+    if (this.hist.length === ZOOM_LAG + 1) r.zoom = this.estimateZoom();
+    return r;
+  }
+
+  // zoom between the oldest kept frame and the newest, spread evenly over the frames between
+  estimateZoom() {
+    const W = this.canvas.width, H = this.canvas.height;
+    const ref = this.hist[0].img;
+    const cur = this.hist[this.hist.length - 1].img;
+    let cu = 0, cv = 0;
+    for (let i = 1; i < this.hist.length; i++) { cu += this.hist[i].u; cv += this.hist[i].v; }
+    cu = Math.round(cu);
+    cv = Math.round(cv);
+    if (Math.abs(cu) > W / 4 || Math.abs(cv) > H / 4) return 1; // panning fast, skip
+
+    const R = 3, m = Math.round(W * 0.08);
+    const third = (a) => Math.round(a / 3);
+    const left = searchRegion(cur, ref, W, H, R, cu, cv, m, third(W), third(H), H - third(H));
+    const right = searchRegion(cur, ref, W, H, R, cu, cv, W - third(W), W - m, third(H), H - third(H));
+    const top = searchRegion(cur, ref, W, H, R, cu, cv, third(W), W - third(W), m, third(H));
+    const bottom = searchRegion(cur, ref, W, H, R, cu, cv, third(W), W - third(W), H - third(H), H - m);
+
+    const parts = [];
+    if (left && right && right.cx - left.cx > 8) parts.push((right.u - left.u) / (right.cx - left.cx));
+    if (top && bottom && bottom.cy - top.cy > 8) parts.push((bottom.v - top.v) / (bottom.cy - top.cy));
+    if (!parts.length) return 1;
+    // both directions should agree on the sign; if they do not, it is noise or a rotation
+    if (parts.length === 2 && Math.sign(parts[0]) !== Math.sign(parts[1]) && Math.abs(parts[0] - parts[1]) > 0.02) return 1;
+    const g = Math.log(1 + parts.reduce((a, b) => a + b, 0) / parts.length);
+    if (Math.abs(g) < ZOOM_DEADZONE || Math.abs(g) > ZOOM_MAX) return 1;
+    return Math.exp(g / ZOOM_LAG);
+  }
+
+  updateShift(source, sw, sh) {
     if (!sw || !sh) return { dx: 0, dy: 0, ok: false };
     const W = this.W & ~1;
     const H = Math.max(16, Math.round((W * sh) / sw)) & ~1;

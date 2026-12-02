@@ -36,7 +36,15 @@ Settled behaviour (asked for by the owner):
   things, all on (random "things" stay, but can be switched off)
 - duplicates are merged (`mergeDuplicates` in main.js: same class IoU > 0.4 or one inside the
   other; different classes IoU > 0.6; tracker keeps the older ID when two tracks overlap > 0.5)
-- echo: frozen cards cool to a tinted grey and fade (8 s / 3 s / ∞)
+- echo: switched OFF for now (`ECHO_ENABLED = false` in main.js, button hidden) — the owner wants
+  to tune it later. When on: frozen cards cool to a tinted grey and fade (8 s / 3 s / ∞)
+- depth: walking forward zooms the camera model (`state.cam.z`; screen = world × z + (x, y)).
+  `motion.js` estimates zoom by matching the left/right/top/bottom thirds against a frame
+  `ZOOM_LAG` (6) frames back: (u_right − u_left) / distance = zoom − 1. Frozen cards grow by
+  zoom^`DEPTH_GAIN` (1.4, `?depth=0` off, `?depth=2` stronger), slide out to the edges, fade
+  between 1.1× and 2× the screen and are removed at 2.4× ("walked through"). Stats show
+  `depth ×z`. On a synthetic zoom video: ±5 % of the true zoom, no drift standing or panning.
+  Not checked on a phone yet
 - video: recorded at ≤ 0.6 MP, frames handed over with `requestFrame()` (captureStream(30) dropped
   every other frame); on iPhone it was ~17 fps before this fix — not re-checked on a phone yet
 
@@ -55,6 +63,7 @@ The real `<h1>` text comes back if WebGL2 is missing or the effect has not start
 
 ## Ideas not done yet
 
-- walk: depth when walking forward (estimate zoom in `motion.js`, so frozen cards grow and pass by)
+- walk: tune depth on real walks (gain, dead zone, maybe the focus of expansion instead of the
+  screen centre); bring the echo back
 - walk: check the recording frame rate and the duplicate thresholds on real footage
 - walk: progress for the first ~20 MB load, cache the model

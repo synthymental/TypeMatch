@@ -17,6 +17,15 @@ const AUTO_GAP = 200;          // …and at most one auto-freeze per this many m
 const REC_MAX_PIXELS = 0.6e6;  // video is recorded smaller than the screen, so phones keep up at 30 fps
 const REC_FPS = 30;
 const TRAIL_AMOUNT = 0.16;     // how fast the "trails" effect forgets (lower = longer trails)
+// depth: when you walk forward the picture grows; frozen cards grow with it (× this gain,
+// so they feel a bit closer than the background) and slide out to the edges.
+// ?depth=0 switches it off, ?depth=2 exaggerates it.
+const DEPTH_GAIN = (() => {
+  const v = parseFloat(new URLSearchParams(location.search).get('depth'));
+  return Number.isFinite(v) ? Math.max(0, Math.min(4, v)) : 1.4;
+})();
+const PASS_FADE = [1.1, 2.0];  // a card fades out between these sizes (× screen) — you "walk through" it
+const PASS_GONE = 2.4;         // …and is removed beyond this
 
 // what the chips at the bottom switch on and off; "things" is everything else (cups, chairs, …)
 const VEHICLES = ['bicycle', 'car', 'motorcycle', 'bus', 'train', 'truck', 'boat', 'airplane'];
@@ -30,6 +39,9 @@ function categoryOf(label) {
 
 // echo: frozen objects cool down (lose colour, take the class tint) and fade away after this long
 const ECHO_STEPS = [8000, 3000, 0]; // ms; 0 = they stay until "clear"
+// echo is switched off for now (owner's call): cards stay until "clear" or until you walk
+// through them, and the echo button is hidden. Set to true to bring it back.
+const ECHO_ENABLED = false;
 
 const PALETTE = ['#ff3860', '#3dd6ff', '#7dff6a', '#ffdd57', '#b77dff', '#ff9933', '#00e0b8', '#ff6ad5'];
 const CLASS_COLORS = {
@@ -60,10 +72,11 @@ const ui = {
 const state = {
   effect: 'reveal',
   classes: { people: true, vehicles: true, animals: true, things: true },
-  echo: ECHO_STEPS[0],
+  echo: ECHO_ENABLED ? ECHO_STEPS[0] : 0,
   auto: true,
   running: false,
-  cam: { x: 0, y: 0 },        // accumulated camera shift, CSS px
+  // camera: screen = world × z + (x, y). x, y = accumulated shift (CSS px), z = accumulated zoom
+  cam: { x: 0, y: 0, z: 1 },
   cards: [],                  // frozen objects
   lastAutoFreeze: 0,
 };
@@ -106,7 +119,14 @@ function cover() {
   return { vw, vh, s, dw, dh, ox: (W - dw) / 2, oy: (H - dh) / 2 };
 }
 
-const toScreen = (b) => ({ x: b.x + state.cam.x, y: b.y + state.cam.y, w: b.w, h: b.h });
+// world ⇄ screen (CSS px). The world is the screen at the moment the camera started,
+// moved and scaled back by the camera motion measured since then.
+const toScreen = (b, cam = state.cam) => ({
+  x: b.x * cam.z + cam.x, y: b.y * cam.z + cam.y, w: b.w * cam.z, h: b.h * cam.z,
+});
+const toWorld = (b, cam = state.cam) => ({
+  x: (b.x - cam.x) / cam.z, y: (b.y - cam.y) / cam.z, w: b.w / cam.z, h: b.h / cam.z,
+});
 
 // ---------------------------------------------------------------- detector (in its own thread)
 // ?cpu runs the network on the CPU, ?gpu keeps it on the GPU even when drawing gets slow
@@ -140,14 +160,8 @@ function onDetections(detections, cam) {
   const dets = [];
   for (const d of mergeDuplicates(detections)) {
     if (!state.classes[categoryOf(d.label)]) continue;
-    dets.push({
-      label: d.label,
-      score: d.score,
-      x: L.ox + d.x * L.dw - cam.x,
-      y: L.oy + d.y * L.dh - cam.y,
-      w: d.w * L.dw,
-      h: d.h * L.dh,
-    });
+    const world = toWorld({ x: L.ox + d.x * L.dw, y: L.oy + d.y * L.dh, w: d.w * L.dw, h: d.h * L.dh }, cam);
+    dets.push({ label: d.label, score: d.score, ...world });
   }
   tracker.update(dets, performance.now());
 }
@@ -235,16 +249,12 @@ function freeze(track, now) {
   const y1 = Math.min(L.vh, (b.y + b.h - L.oy) / L.s);
   if (x1 - x0 < 6 || y1 - y0 < 6) return false;
 
-  const world = {
-    x: L.ox + x0 * L.s - state.cam.x,
-    y: L.oy + y0 * L.s - state.cam.y,
-    w: (x1 - x0) * L.s,
-    h: (y1 - y0) * L.s,
-  };
-  const scale = Math.min(1, 512 / Math.max(world.w * ratio, world.h * ratio));
+  const onScreen = { x: L.ox + x0 * L.s, y: L.oy + y0 * L.s, w: (x1 - x0) * L.s, h: (y1 - y0) * L.s };
+  const world = toWorld(onScreen);
+  const scale = Math.min(1, 512 / Math.max(onScreen.w * ratio, onScreen.h * ratio));
   const crop = document.createElement('canvas');
-  crop.width = Math.max(2, Math.round(world.w * ratio * scale));
-  crop.height = Math.max(2, Math.round(world.h * ratio * scale));
+  crop.width = Math.max(2, Math.round(onScreen.w * ratio * scale));
+  crop.height = Math.max(2, Math.round(onScreen.h * ratio * scale));
   crop.getContext('2d').drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, crop.width, crop.height);
 
   state.cards.push({
@@ -286,9 +296,15 @@ function smoothstep(a, b, x) {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
+// how big the card is on screen now, relative to the screen (1 = as big as the screen)
+function cardScreenSize(c) {
+  const b = toScreen(c.world);
+  return Math.max(b.w / W, b.h / H);
+}
 function cardAlpha(c, now) {
   const fadeIn = Math.min(1, 0.4 + (now - c.born) / 200);
-  return fadeIn * (1 - smoothstep(0.35, 1, echoAge(c, now)));
+  const pass = 1 - smoothstep(PASS_FADE[0], PASS_FADE[1], cardScreenSize(c)); // walking through it
+  return fadeIn * pass * (1 - smoothstep(0.35, 1, echoAge(c, now)));
 }
 
 function iou(a, b) {
@@ -349,8 +365,12 @@ function frame(now) {
     const m = motion.update(video, video.videoWidth, video.videoHeight);
     if (m.ok) {
       const L = cover();
-      state.cam.x += m.dx * L.dw;
-      state.cam.y += m.dy * L.dh;
+      // the picture grew by k around the screen centre, then moved by (dx, dy)
+      const k = Math.pow(m.zoom, DEPTH_GAIN);
+      const cx = W / 2, cy = H / 2;
+      state.cam.x = cx + k * (state.cam.x - cx) + m.dx * L.dw;
+      state.cam.y = cy + k * (state.cam.y - cy) + m.dy * L.dh;
+      state.cam.z *= k;
     }
     renderer.uploadVideo(video);
   }
@@ -359,13 +379,12 @@ function frame(now) {
   tracker.step(dt, now);
   autoFreeze(now);
 
-  if (state.echo) {
-    state.cards = state.cards.filter((c) => {
-      if (now - c.born < state.echo) return true;
-      renderer.deleteTexture(c.tex);
-      return false;
-    });
-  }
+  // cards go when their echo is over, or when you have walked through them
+  state.cards = state.cards.filter((c) => {
+    if ((!state.echo || now - c.born < state.echo) && cardScreenSize(c) < PASS_GONE) return true;
+    renderer.deleteTexture(c.tex);
+    return false;
+  });
 
   const live = draw(now);
   // a frame for the video every 1/30 s (drawing it every screen frame only costs time)
@@ -510,7 +529,8 @@ function updateStats(now, nLive) {
   const det = detector.ready
     ? `${detector.delegate} · ${stats.detFps.toFixed(0)} det/s · ${detector.ms.toFixed(0)} ms`
     : (detector.failed ? 'model failed' : 'loading model…');
-  ui.stats.textContent = `${det}\n${stats.fps.toFixed(0)} fps · ${nLive} live · ${state.cards.length} frozen`;
+  ui.stats.textContent = `${det}\n${stats.fps.toFixed(0)} fps · ${nLive} live · ${state.cards.length} frozen`
+    + (DEPTH_GAIN ? ` · depth ×${state.cam.z.toFixed(2)}` : '');
   if (state.running) detector.checkSpeed(stats.fps);
 }
 
@@ -689,6 +709,7 @@ ui.filters.querySelectorAll('[data-cat]').forEach((btn) => {
 });
 const echoLabel = (ms) => (ms ? `echo ${ms / 1000}s` : 'echo ∞');
 ui.echo.textContent = echoLabel(state.echo);
+if (!ECHO_ENABLED) ui.echo.classList.add('hidden');
 ui.echo.addEventListener('click', () => {
   state.echo = ECHO_STEPS[(ECHO_STEPS.indexOf(state.echo) + 1) % ECHO_STEPS.length];
   ui.echo.textContent = echoLabel(state.echo);
