@@ -31,7 +31,7 @@ let drawSourceX = 0, drawSourceY = 0, drawSourceWidth = 0, drawSourceHeight = 0;
 function modelIsReady() {
     console.log('Model is loaded!');
     isModelReady = true;
-    updateStatusText('Model loaded. Select a source.');
+    if (!sourceType && !statusIsError) updateStatusText('Choose a source: webcam, video or image');
 }
 
 function mediaIsReady() {
@@ -78,7 +78,7 @@ function setup() {
     canvasElement = canvas.elt;
     detector = ml5.objectDetector('cocossd', modelIsReady);
     setupUI();
-    updateStatusText('Loading model...');
+    updateStatusText('Loading the detection model…');
 }
 
 function setupUI() {
@@ -101,7 +101,7 @@ function setupUI() {
         checkboxContainer.changed(() => {
             const checked = checkboxContainer.checked();
             objectSettings[objName].show = checked;
-            colorPicker.toggleClass('hidden', !checked);
+            colorPicker.elt.classList.toggle('hidden', !checked);
         });
         colorPicker.input(() => { objectSettings[objName].color = colorPicker.value(); });
     });
@@ -124,7 +124,7 @@ function setupUI() {
     ui.cutoutToggle.changed(() => {
         cutoutMode = ui.cutoutToggle.elt.checked;
         ui.cutoutBorderToggle.elt.disabled = !cutoutMode;
-        ui.cutoutBorderLabel.toggleClass('disabled', !cutoutMode);
+        ui.cutoutBorderLabel.elt.classList.toggle('disabled', !cutoutMode);
     });
     ui.cutoutBorderToggle.changed(() => { showBordersInCutout = ui.cutoutBorderToggle.elt.checked; });
     
@@ -136,10 +136,31 @@ function setupUI() {
 
 function startWebcam() {
     resetSource();
-    sourceType = 'webcam';
-    video = createCapture({ video: { facingMode: "environment" }, audio: false }, mediaIsReady);
-    video.hide();
-    updateStatusText('Starting webcam...');
+    updateStatusText('Starting the camera… allow access if the browser asks');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        updateStatusText('This browser cannot use the camera. Upload a video or an image instead.', true);
+        return;
+    }
+    // Ask for the camera first, so a missing camera or a blocked permission gets a clear message
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+        .then((stream) => {
+            stream.getTracks().forEach((t) => t.stop());
+            sourceType = 'webcam';
+            video = createCapture({ video: { facingMode: "environment" }, audio: false }, mediaIsReady);
+            video.hide();
+        })
+        .catch((err) => updateStatusText(cameraErrorText(err), true));
+}
+
+function cameraErrorText(err) {
+    const name = err && err.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+        return 'Camera access is blocked. Allow it in the browser settings, or upload a video or an image.';
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        return 'No camera found. Upload a video or an image instead.';
+    }
+    return 'The camera could not start. Upload a video or an image instead.';
 }
 
 function startVideoFile(event) {
@@ -185,7 +206,7 @@ function windowResized() {
 // ИСПРАВЛЕННАЯ ФУНКЦИЯ DRAW
 function draw() {
     background(backgroundColor);
-    if (!isMediaReady) return;
+    if (!isMediaReady) { drawStatus(); return; }
 
     // Стабильная циклическая детекция для видео
     if ((sourceType === 'webcam' || sourceType === 'file') && !isDetecting) {
@@ -274,13 +295,25 @@ function scaleCoords(object) {
     return [x, y, w, h];
 }
 
-function updateStatusText(msg) {
+// The message shown on the canvas until a source is ready (draw() repaints it every frame,
+// before it was drawn once and immediately wiped by background()).
+let statusMsg = '';
+let statusIsError = false;
+
+function updateStatusText(msg, isError = false) {
+    statusMsg = msg;
+    statusIsError = isError;
+}
+
+function drawStatus() {
+    if (!statusMsg) return;
     push();
-    background(backgroundColor);
-    fill(255);
+    noStroke();
+    fill(statusIsError ? '#ff8a80' : 220);
     textAlign(CENTER, CENTER);
-    textSize(20);
-    text(msg, width / 2, height / 2);
+    textSize(Math.max(13, Math.min(20, width / 24)));
+    textWrap(WORD);
+    text(statusMsg, width * 0.1, 0, width * 0.8, height);
     pop();
 }
 
@@ -321,7 +354,7 @@ function processAndExportVideo() {
         window.URL.revokeObjectURL(url); document.body.removeChild(a);
         recordedChunks = []; isProcessing = false;
         video.loop(); setUIEnabled(true);
-        ui.btnExportVideo.html('Process & Export Video').removeClass('processing');
+        ui.btnExportVideo.html('Process &amp; export video').removeClass('processing');
     };
     mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
     video.elt.onended = () => { if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop(); };
@@ -336,7 +369,7 @@ function setUIEnabled(enabled) {
         if (id !== 'btn-export-video' && id !== 'btn-export-image') {
             el.elt.disabled = !enabled;
              if (el.hasClass('btn-label')) {
-                 el.toggleClass('disabled', !enabled);
+                 el.elt.classList.toggle('disabled', !enabled); // p5 toggleClass ignores the 2nd argument
              }
         }
     });

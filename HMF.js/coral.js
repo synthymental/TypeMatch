@@ -28,6 +28,14 @@ function setup() {
 
     initVectors();
     connectUI();
+
+    // Phones: start with a font size that fits the narrow canvas (IBM Plex Mono ≈ 0.6em per letter)
+    const fit = Math.floor(width / (Math.max(1, ui.textInput.value().length) * 0.62));
+    if (fit < Number(ui.fontSizeSlider.value())) {
+        ui.fontSizeSlider.value(Math.max(50, fit));
+        updateSliderVisuals(ui.fontSizeSlider);
+    }
+
     renderText();
 }
 

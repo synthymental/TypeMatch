@@ -153,10 +153,12 @@ select.select { cursor: pointer; appearance: none; -webkit-appearance: none;
 .button-row button.primary, .button.primary { background-color: var(--sm-accent); color: #fff; border-color: #888; }
 .button-row button.primary:hover, .button.primary:hover { background-color: #818181; border-color: #aaa; }
 .button-row button.recording, .button.recording { background-color: #a11; border-color: #e33; color: #fff; }
+/* toggle buttons that are switched on */
+.button-row button.active, .button.active { background-color: var(--sm-accent); color: #fff; border-color: #888; }
 .button-row button:disabled, .button:disabled { opacity: 0.45; cursor: default; }
 
 /* Checkbox row: <label class="check"><input type="checkbox"> Text</label> */
-.check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--sm-text-dim); cursor: pointer; margin-top: 6px; }
+.check, .control-group label.check { display: flex; align-items: center; justify-content: flex-start; gap: 8px; font-size: 14px; color: var(--sm-text-dim); cursor: pointer; margin-top: 6px; }
 .check input { width: 18px; height: 18px; accent-color: var(--sm-accent); cursor: pointer; }
 
 /* Color picker row */

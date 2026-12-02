@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>synthymental — page not found</title>
+  <script>
+    // Old addresses that moved: send people straight to the new place.
+    // GitHub Pages serves this page for any missing URL, so all paths here are absolute.
+    (function () {
+      var moved = [
+        [/^\/IMGracing(\/.*)?$/i, '/racimg/'],
+        [/^\/pewpew\.html$/i, '/pewpew/'],
+        [/^\/about\.html$/i, '/about/'],
+        [/^\/tools\.html$/i, '/'],
+        [/^\/typeMatchv2\.html$/i, '/archive/typematch-v2/'],
+        [/^\/tmAssets(\/.*)?$/i, '/archive/typematch-v2/'],
+        [/^\/typematch(\/.*)?$/i, '/archive/typematch$1'],
+        [/^\/(EXF|EXF2|EXF3|NB|NBCC|classification|merc|tools)(\/.*)?$/i, '/archive/$1$2'],
+      ];
+      var path = location.pathname;
+      for (var i = 0; i < moved.length; i++) {
+        if (moved[i][0].test(path)) {
+          var target = path.replace(moved[i][0], moved[i][1]) || '/';
+          if (target !== path) { location.replace(target + location.search + location.hash); }
+          return;
+        }
+      }
+    })();
+  </script>
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/ui.css">
+  <style>
+    .nf { flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 40px 16px; gap: 18px; }
+    .nf h1 { font-size: clamp(72px, 18vw, 160px); line-height: 1; font-weight: 700; }
+    .nf p { color: #aaa; font-size: 16px; max-width: 420px; line-height: 1.5; }
+    .nf ul { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 8px; max-width: 560px; }
+    .nf ul a { display: inline-block; padding: 8px 16px; border: 1px solid #3a3a3a; border-radius: 30px;
+      color: #fff; text-decoration: none; font-size: 15px; transition: background-color 0.2s, border-color 0.2s; }
+    .nf ul a:hover { background-color: #1a1a1a; border-color: #666; }
+  </style>
+</head>
+<body>
+  <div class="top-links">
+    <a href="/">← Back</a>
+    <a href="/">synthymental</a>
+  </div>
+
+  <main class="nf">
+    <h1>404</h1>
+    <p>This page doesn't exist (anymore). Here is what lives on the site now:</p>
+    <ul>
+      <li><a href="/pewpew/">pewpew</a></li>
+      <li><a href="/signal">signal v3</a></li>
+      <li><a href="/vision/">vision v1</a></li>
+      <li><a href="/HMF.js/">heavy mental font</a></li>
+      <li><a href="/racimg/">racimg</a></li>
+      <li><a href="/flexit/">flex it</a></li>
+      <li><a href="/about/">about</a></li>
+    </ul>
+  </main>
+
+  <footer class="footer">
+    <a href="https://www.instagram.com/synthymental/" target="_blank">Looking for something specific? Ask me on Instagram @synthymental</a>
+  </footer>
+</body>
+</html>

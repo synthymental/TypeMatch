@@ -2,106 +2,112 @@
 <html lang="en">
 <head>
   <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-95ZZ9CX443"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-95ZZ9CX443"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
 
-  gtag('config', 'G-95ZZ9CX443');
-</script>
+    gtag('config', 'G-95ZZ9CX443');
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>pewpew v1</title>
-  <!-- Подключаем шрифт Inter -->
+  <title>pewpew</title>
+    <meta name="description" content="Point at the camera and letters fly out of your finger. A hand-tracking physics toy by synthymental.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="synthymental">
+    <meta property="og:title" content="pewpew — shoot letters with your hand">
+    <meta property="og:description" content="Point at the camera and letters fly out of your finger. A hand-tracking physics toy by synthymental.">
+    <meta property="og:url" content="https://synthymental.com/pewpew/">
+    <meta property="og:image" content="https://synthymental.com/assets/previews/preview-pewpew.png">
+    <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/ui.css">
+  <style>
+    .canvas-area { aspect-ratio: auto; height: calc(100vh - 150px); min-height: 420px; background-color: #000; }
+    #canvasContainer { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+    .text-input-group { display: flex; gap: 10px; }
+    .text-input-group .text-input { flex: 1; min-width: 0; }
+    .text-input-group .button { flex: 0 0 auto; }
+    /* messages on top of the canvas: model loading, camera permission, no camera */
+    .cam-overlay {
+      position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+      padding: 24px; text-align: center; color: #ddd; font-size: 16px; line-height: 1.5;
+      background-color: rgba(15, 15, 15, 0.85);
+    }
+    .cam-overlay.error { color: #ff8a80; }
+    @media (max-width: 800px) {
+      .canvas-area { height: 42vh; min-height: 0; max-height: 42vh; }
+      .cam-overlay { font-size: 14px; }
+    }
+  </style>
   <script src="https://cdn.jsdelivr.net/npm/p5@1.11.3/lib/p5.min.js"></script>
   <script src="https://unpkg.com/ml5@1/dist/ml5.js"></script>
   <script src="matter.js"></script>
-
-  <link rel="icon" href="../favicon.png" type="image/png">
-  <link rel="stylesheet" href="style.css">
+  <script src="../assets/ui.js" defer></script>
 </head>
 <body>
-  <div class="wrapper">
-    <div class="top-links">
-      <a href="https://synthymental.com/" class="back-link">back</a>
-      <a href="https://synthymental.com/" class="synthymental-link">synthymental</a>
+  <div class="top-links">
+    <a href="https://synthymental.com/">← Back</a>
+    <a href="https://synthymental.com/">synthymental</a>
+  </div>
+
+  <div class="content">
+    <div class="sidebar">
+      <div class="controls-block">
+        <h2>pewpew</h2>
+        <p class="hint">Show your hand to the camera and point with the index finger — letters shoot out of it</p>
+        <div class="control-group">
+          <label for="sizeRange">Size <span id="sizeValue">30</span></label>
+          <input type="range" id="sizeRange" min="10" max="100" value="30">
+        </div>
+        <div class="control-group">
+          <label for="speedRange">Speed <span id="speedValue">10</span></label>
+          <input type="range" id="speedRange" min="0" max="50" value="10">
+        </div>
+        <div class="control-group">
+          <label for="amountRange">Amount <span id="amountValue">20</span></label>
+          <input type="range" id="amountRange" min="0" max="100" value="20">
+        </div>
+        <div class="control-group">
+          <label for="gravityRange">Gravity <span id="gravityValue">0.4</span></label>
+          <input type="range" id="gravityRange" min="0" max="1" step="0.1" value="0.4">
+        </div>
+        <div class="control-group">
+          <label for="textInput">Letters</label>
+          <div class="text-input-group">
+            <input type="text" id="textInput" class="text-input" placeholder="write something…">
+            <button class="arrow-button button primary">Set</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="content">
-      <div class="sidebar">
-        <div class="controls-block">
-          <h2>pewpew</h2>
-          <div class="control-group">
-            <label for="sizeRange">size: <span id="sizeValue">30</span></label>
-            <input type="range" id="sizeRange" min="10" max="100" value="30">
-          </div>
-          <div class="control-group">
-            <label for="speedRange">speed: <span id="speedValue">10</span></label>
-            <input type="range" id="speedRange" min="0" max="50" value="10">
-          </div>
-          <div class="control-group">
-            <label for="amountRange">amount: <span id="amountValue">20</span></label>
-            <input type="range" id="amountRange" min="0" max="100" value="20">
-          </div>
-          <div class="control-group">
-            <label for="gravityRange">gravity: <span id="gravityValue">0.4</span></label>
-            <input type="range" id="gravityRange" min="0" max="1" step="0.1" value="0.4">
-          </div>
-          <div class="input-group">
-            <div class="input-row">
-              <input type="text" id="textInput" placeholder="write something...">
-              <button class="arrow-button">></button>
-            </div>
-          </div>
-        </div>
-        <div class="text-group">
-          <label for="feedbackInput">Any feedback you can share with me on Instagram.</label>
-          <label for="feedbackInput2">@synthymental</label>
-        </div>
-        <a href="https://ko-fi.com/synthymental" class="coffee-link">buy me a coffee <3</a>
-      </div>
-      <div class="canvas-container">
-        <div id="canvasContainer"></div>
-      </div>
+
+    <div class="canvas-area">
+      <div id="canvasContainer"></div>
+      <!-- p5 shows this while the hand-tracking model loads and removes it when ready -->
+      <div id="p5_loading" class="cam-overlay">Loading hand tracking…</div>
+      <div id="camMsg" class="cam-overlay hidden"></div>
     </div>
   </div>
-  <!-- Скрипт для динамической заливки слайдеров с hover эффектом -->
+
+  <footer class="footer">
+    <a href="https://www.instagram.com/synthymental/" target="_blank">Any feedback? Share it with me on Instagram @synthymental. Enjoy!</a>
+    <br>
+    <a href="https://ko-fi.com/synthymental" target="_blank">buy me a coffee &lt;3</a>
+  </footer>
+
   <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      const sliders = document.querySelectorAll('input[type="range"]');
-
-      sliders.forEach(slider => {
-        const updateSliderFill = () => {
-          const min = slider.min || 0;
-          const max = slider.max || 100;
-          const value = parseFloat(slider.value);
-          const numMin = parseFloat(min);
-          const numMax = parseFloat(max);
-          const percentage = ((value - numMin) / (numMax - numMin)) * 90 + 5;
-          const fillColor = slider.matches(':hover') ? "#8B8B8B" : "#6B6B6B";
-          const trackColor = slider.matches(':hover') ? "#3a3a3a" : "#292929";
-          slider.style.setProperty('--slider-fill-color', fillColor);
-          slider.style.background = `linear-gradient(to right, ${fillColor} 0%, ${fillColor} ${percentage}%, ${trackColor} ${percentage}%, ${trackColor} 100%)`;
-
-          // Обновляем отображение значений
-          if (slider.id === 'sizeRange') {
-            document.getElementById('sizeValue').textContent = slider.value;
-          } else if (slider.id === 'speedRange') {
-            document.getElementById('speedValue').textContent = slider.value;
-          } else if (slider.id === 'amountRange') {
-            document.getElementById('amountValue').textContent = slider.value;
-          } else if (slider.id === 'gravityRange') {
-            document.getElementById('gravityValue').textContent = slider.value;
-          }
-        };
-
-        updateSliderFill();
-        slider.addEventListener('input', updateSliderFill);
-        slider.addEventListener('mouseenter', updateSliderFill);
-        slider.addEventListener('mouseleave', updateSliderFill);
-      });
+    // numbers next to the sliders
+    ['size', 'speed', 'amount', 'gravity'].forEach((k) => {
+      const range = document.getElementById(k + 'Range');
+      const out = document.getElementById(k + 'Value');
+      const update = () => { out.textContent = range.value; };
+      range.addEventListener('input', update);
+      update();
     });
   </script>
   <script src="script.js"></script>

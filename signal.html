@@ -12,6 +12,14 @@
 </script>
     <meta charset="UTF-8">
     <title>signal v3</title>
+    <meta name="description" content="Turn photos and webcam video into dithered images. Free, in the browser, by synthymental.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="synthymental">
+    <meta property="og:title" content="signal v3 — dithering tool">
+    <meta property="og:description" content="Turn photos and webcam video into dithered images. Free, in the browser, by synthymental.">
+    <meta property="og:url" content="https://synthymental.com/signal">
+    <meta property="og:image" content="https://synthymental.com/assets/previews/preview-signal.png">
+    <meta name="twitter:card" content="summary_large_image">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- Подключение p5.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.5.0/p5.js"></script>
@@ -26,7 +34,7 @@
           padding: 0;
           box-sizing: border-box;
         }
-        html, body { height: 100%; overflow-x: hidden; }
+        html, body { height: 100%; overflow-x: hidden; overflow-x: clip; /* clip: keeps position: sticky working */ }
         body {
           background-color: #000;
           font-family: 'Inter', sans-serif;
@@ -102,6 +110,12 @@
           position: relative; min-width: 300px; aspect-ratio: 4 / 3;
         }
         #canvasContainer canvas { max-width: 100%; max-height: 100%; display: block; }
+        /* Fit / 1:1 switch in the corner of the preview */
+        .view-toggle { position: absolute; top: 10px; right: 10px; z-index: 3; height: 30px; padding: 0 12px;
+          border-radius: 30px; border: 1px solid #555; background-color: rgba(40, 40, 40, 0.85); color: #fff;
+          font-family: inherit; font-size: 13px; cursor: pointer; transition: background-color 0.2s; }
+        .view-toggle:hover { background-color: #4f4f4f; }
+        .canvas-area.pixel-view canvas { cursor: grab; touch-action: none; }
         .dropdown { position: relative; width: 100%; margin-bottom: 10px; }
         .dropdown-btn { width: 100%; padding: 12px 16px; background-color: #242424; border: 1px solid #3a3a3a; border-radius: 8px; color: #fff; font-size: 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: all 0.2s; }
         .dropdown-btn:hover { background-color: #2e2e2e; border-color: #4a4a4a; }
@@ -122,7 +136,8 @@
         @media (max-width: 800px) {
           .content { flex-direction: column; align-items: center; gap: 20px;}
           .sidebar { width: 100%; max-width: 500px; order: 2; }
-          .canvas-area { width: 100%; max-width: 95%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 20px; order: 1; max-height: 65vh; }
+          .canvas-area { width: 100%; max-width: 95%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 20px; order: 1; max-height: 65vh;
+            position: sticky; top: 0; z-index: 20; box-shadow: 0 12px 24px rgba(0, 0, 0, 0.7); } /* превью прилипает сверху */
           .top-links { margin-bottom: 20px; height: auto; flex-wrap: wrap; justify-content: center; gap: 10px;}
           .top-links a { font-size: 14px; padding: 6px 10px;}
           .controls-block { padding: 15px; }
@@ -174,7 +189,7 @@
             </div>
         </div>
         <!-- Область холста -->
-        <div class="canvas-area" id="canvasContainer"></div>
+        <div class="canvas-area" id="canvasContainer"><button id="smViewBtn" class="view-toggle" type="button">1:1</button></div>
     </div>
 
     <footer class="footer">
@@ -223,7 +238,7 @@
             const defaultPresetId='floyd-steinberg';applyPreset(defaultPresetId);updateActiveDropdownItem(defaultPresetId);const defaultPreset=presets[defaultPresetId];if(defaultPreset){document.getElementById('presetDropdown').querySelector('span').textContent=defaultPreset.name;}
         }
 
-        function draw() { /* Отрисовка 1:1, без изменений */ background(0);let sourceWidth=0,sourceHeight=0,sourcePixels=null,currentSourceValid=false,sourceBuffer=null;if(currentSourceType==='webcam'&&video?.loadedmetadata&&video.width>0){if(video.elt.readyState>=2){try{video.loadPixels();if(video.pixels?.length>0){sourceWidth=video.width;sourceHeight=video.height;sourcePixels=video.pixels;sourceBuffer=video.pixels.buffer;currentSourceValid=true;}}catch(error){console.error("Draw: Error loading video pixels:",error);}}}else if(currentSourceType==='image'&&sourceImage?.width>0){try{sourceImage.loadPixels();if(sourceImage.pixels?.length>0){sourceWidth=sourceImage.width;sourceHeight=sourceImage.height;sourcePixels=sourceImage.pixels;sourceBuffer=sourceImage.pixels.buffer;currentSourceValid=true;}}catch(error){console.error("Draw: Error loading image pixels:",error);}}sourceReady=currentSourceValid;if(sourceReady&&sourceBuffer&&!workerBusy&&processingWorker){if(!processedImg||processedImg.width!==sourceWidth||processedImg.height!==sourceHeight){console.log(`Draw: Creating/Resizing buffer for worker to ${sourceWidth}x${sourceHeight}`);processedImg=createImage(sourceWidth,sourceHeight);if(processedImg)processedImg.loadPixels();else console.error("Draw: Failed to create buffer!");}if(processedImg&&processedImg.width>0&&!workerBusy){workerBusy=true;processingWorker.postMessage({sourcePixels:sourceBuffer,width:sourceWidth,height:sourceHeight,threshold:threshold,weight1:weight1,weight2:weight2,weight3:weight3,weight4:weight4,colorS:colorS},[sourceBuffer]);}}else if(sourceReady&&!processedImg){console.log(`Draw: Source ready, creating initial buffer ${sourceWidth}x${sourceHeight}.`);processedImg=createImage(sourceWidth,sourceHeight);if(processedImg)processedImg.loadPixels();else console.error("Draw: Failed to create initial buffer!");}if(processedImg&&processedImg.width>0&&processedImg.height>0){let srcW=processedImg.width;let srcH=processedImg.height;let displayW=min(srcW,canvasWidth);let displayH=min(srcH,canvasHeight);let offsetX=(canvasWidth-displayW)/2;let offsetY=(canvasHeight-displayH)/2;let sx=0;let sy=0;let sWidth=displayW;let sHeight=displayH;image(processedImg,offsetX,offsetY,displayW,displayH,sx,sy,sWidth,sHeight);}else if(!sourceReady){fill(150);textAlign(CENTER,CENTER);textSize(16);if(currentSourceType==='webcam'&&!video){text("Click 'Webcam' to start",width/2,height/2);}else if(currentSourceType==='webcam'&&video&&!video.loadedmetadata){text("Initializing Webcam...",width/2,height/2);}else if(currentSourceType==='image'&&!sourceImage){text("Load an Image",width/2,height/2);}else{text("Waiting for source...",width/2,height/2);}} }
+        function draw() { /* Отрисовка 1:1, без изменений */ background(0);let sourceWidth=0,sourceHeight=0,sourcePixels=null,currentSourceValid=false,sourceBuffer=null;if(currentSourceType==='webcam'&&video?.loadedmetadata&&video.width>0){if(video.elt.readyState>=2){try{video.loadPixels();if(video.pixels?.length>0){sourceWidth=video.width;sourceHeight=video.height;sourcePixels=video.pixels;sourceBuffer=video.pixels.buffer;currentSourceValid=true;}}catch(error){console.error("Draw: Error loading video pixels:",error);}}}else if(currentSourceType==='image'&&sourceImage?.width>0){try{sourceImage.loadPixels();if(sourceImage.pixels?.length>0){sourceWidth=sourceImage.width;sourceHeight=sourceImage.height;sourcePixels=sourceImage.pixels;sourceBuffer=sourceImage.pixels.buffer;currentSourceValid=true;}}catch(error){console.error("Draw: Error loading image pixels:",error);}}sourceReady=currentSourceValid;if(sourceReady&&sourceBuffer&&!workerBusy&&processingWorker){if(!processedImg||processedImg.width!==sourceWidth||processedImg.height!==sourceHeight){console.log(`Draw: Creating/Resizing buffer for worker to ${sourceWidth}x${sourceHeight}`);processedImg=createImage(sourceWidth,sourceHeight);if(processedImg)processedImg.loadPixels();else console.error("Draw: Failed to create buffer!");}if(processedImg&&processedImg.width>0&&!workerBusy){workerBusy=true;processingWorker.postMessage({sourcePixels:sourceBuffer,width:sourceWidth,height:sourceHeight,threshold:threshold,weight1:weight1,weight2:weight2,weight3:weight3,weight4:weight4,colorS:colorS},[sourceBuffer]);}}else if(sourceReady&&!processedImg){console.log(`Draw: Source ready, creating initial buffer ${sourceWidth}x${sourceHeight}.`);processedImg=createImage(sourceWidth,sourceHeight);if(processedImg)processedImg.loadPixels();else console.error("Draw: Failed to create initial buffer!");}if(processedImg&&processedImg.width>0&&processedImg.height>0){let srcW=processedImg.width;let srcH=processedImg.height;smDrawPreview(srcW,srcH);}else if(!sourceReady){fill(150);textAlign(CENTER,CENTER);textSize(16);if(currentSourceType==='webcam'&&!video){text("Click 'Webcam' to start",width/2,height/2);}else if(currentSourceType==='webcam'&&video&&!video.loadedmetadata){text("Initializing Webcam...",width/2,height/2);}else if(currentSourceType==='image'&&!sourceImage){text("Load an Image",width/2,height/2);}else{text("Waiting for source...",width/2,height/2);}} }
 
         function windowResized() { /* Без изменений */ let canvasContainer=document.getElementById('canvasContainer');if(canvasContainer){let newWidth=canvasContainer.clientWidth;let newHeight=canvasContainer.clientHeight;if(newWidth>0&&newHeight>0&&(newWidth!==canvasWidth||newHeight!==canvasHeight)){canvasWidth=newWidth;canvasHeight=newHeight;resizeCanvas(canvasWidth,canvasHeight);console.log(`Canvas resized to: ${canvasWidth}x${canvasHeight}`);}}}
 
@@ -298,6 +313,63 @@
              dropdownItems.forEach(item => { item.addEventListener('click', function() { const presetId = this.getAttribute('data-preset'); const preset = presets[presetId]; if (preset) { dropdownBtn.querySelector('span').textContent = preset.name; } applyPreset(presetId); updateActiveDropdownItem(presetId); dropdownContent.classList.remove('show'); dropdownBtn.classList.remove('active'); workerBusy = false; }); });
         } // --- Конец setupControls() ---
 
+    </script>
+
+    <script>
+        // --- Превью: только КАК готовая картинка показывается на холсте. ---
+        // На обработку и на сохраняемый файл не влияет (processedImg не меняется).
+        // Fit — картинка целиком, без сглаживания, чтобы точки дизеринга не размывались;
+        // 1:1 — точные пиксели, видимую часть можно двигать мышью или пальцем.
+        let smView = 'fit';
+        let smPanX = 0.5, smPanY = 0.5; // какая часть картинки видна в режиме 1:1 (0..1)
+
+        function smDrawPreview(srcW, srcH) {
+            if (smView === 'fit') {
+                const s = Math.min(canvasWidth / srcW, canvasHeight / srcH, 1);
+                const w = srcW * s, h = srcH * s;
+                drawingContext.save();
+                drawingContext.imageSmoothingEnabled = false;
+                image(processedImg, (canvasWidth - w) / 2, (canvasHeight - h) / 2, w, h);
+                drawingContext.restore();
+            } else {
+                const w = Math.min(srcW, canvasWidth), h = Math.min(srcH, canvasHeight);
+                const sx = Math.round((srcW - w) * smPanX), sy = Math.round((srcH - h) * smPanY);
+                image(processedImg, (canvasWidth - w) / 2, (canvasHeight - h) / 2, w, h, sx, sy, w, h);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const area = document.getElementById('canvasContainer');
+            const btn = document.getElementById('smViewBtn');
+            const setView = (v) => {
+                smView = v;
+                btn.textContent = v === 'fit' ? '1:1' : 'Fit';
+                btn.title = v === 'fit' ? 'Show real pixels (drag to move)' : 'Show the whole image';
+                area.classList.toggle('pixel-view', v === '1:1');
+            };
+            btn.addEventListener('click', (e) => { e.stopPropagation(); setView(smView === 'fit' ? '1:1' : 'fit'); });
+            setView('fit');
+
+            // drag to move around the image in 1:1
+            let drag = null;
+            area.addEventListener('pointerdown', (e) => {
+                if (smView !== '1:1' || e.target === btn || !processedImg) return;
+                drag = { x: e.clientX, y: e.clientY, px: smPanX, py: smPanY };
+                area.setPointerCapture(e.pointerId);
+            });
+            area.addEventListener('pointermove', (e) => {
+                if (!drag || !processedImg) return;
+                const c = area.querySelector('canvas');
+                const k = c ? canvasWidth / c.getBoundingClientRect().width : 1; // css px -> canvas px
+                const freeX = processedImg.width - Math.min(processedImg.width, canvasWidth);
+                const freeY = processedImg.height - Math.min(processedImg.height, canvasHeight);
+                if (freeX > 0) smPanX = Math.min(1, Math.max(0, drag.px - (e.clientX - drag.x) * k / freeX));
+                if (freeY > 0) smPanY = Math.min(1, Math.max(0, drag.py - (e.clientY - drag.y) * k / freeY));
+            });
+            const stop = () => { drag = null; };
+            area.addEventListener('pointerup', stop);
+            area.addEventListener('pointercancel', stop);
+        });
     </script>
 
     <!-- Код Web Worker (ваш оригинальный алгоритм + возврат width/height) - БЕЗ ИЗМЕНЕНИЙ -->

@@ -21,14 +21,20 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 
 ```
 index.html          main page
-signal.html, 3.png  Signal — kept at the root on purpose, do not move or edit
+signal.html, 3.png  Signal — kept at the root on purpose; never change its processing code
+                    (Web Worker "workerCode", prepareImageSource, the draw() pipeline)
 favicon.png         site icon (also used by Signal)
 pewpew/  vision/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
 assets/ui.css       shared UI styles (dark panels, pill sliders/buttons) — based on Signal
 assets/ui.js        paints the slider fill for ui.css
-assets/previews/    hover previews used on the main page
+assets/previews/    previews on the main page (also used as og:image for link previews)
+404.html            "page not found" + redirects from old addresses (/EXF, /IMGracing, …)
 archive/            projects that are not linked from the main page (see archive/README.md)
 ```
+
+Every page has the same basics: "← Back / synthymental" header, favicon, Google Analytics
+(`G-95ZZ9CX443`), `description` + `og:*` tags. On phones the preview canvas sticks to the
+top of the screen while the settings scroll under it.
 
 Every tool lives in its own folder. Libraries (p5.js, ml5) are loaded from CDNs, except
 `pewpew/matter.js` and `racimg/libraries/p5.min.js`.
@@ -44,8 +50,9 @@ New tools use the shared look instead of copying CSS:
 
 Building blocks: `.top-links` (← Back / synthymental), `.content` > `.sidebar` + `.canvas-area`,
 `.controls-block` panels, `.control-group` with a label and `input[type=range]`, `.segmented`,
-`.button-row` / `.button` (`.primary`), `.text-input`, `.select`, `.color-row`, `.hint`, `.footer`.
-Used by `flexit/` and `racimg/`. Signal keeps its own inline copy and is not wired to it.
+`.button-row` / `.button` (`.primary`, `.active`), `.text-input`, `.select`, `.color-row`, `.check`,
+`.hint`, `.footer`, and `details.advanced` for a collapsible "Advanced" panel.
+Used by flex it, racimg, pewpew, vision and heavy mental font. Signal keeps its own inline copy.
 
 ## Running locally
 

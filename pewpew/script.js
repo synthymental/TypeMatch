@@ -47,13 +47,49 @@ function setup() {
   textSize(30);
   frameRate(60);
 
-  video = createCapture(VIDEO, { flipped: true });
-  video.size(900, 700);
-  video.hide();
-
-  handPose.detectStart(video, gotHand);
+  startCamera();
 
   arrowButton.addEventListener('click', updateWord);
+}
+
+// Ask for the camera first, so a blocked permission or a missing camera gets a clear message
+function startCamera() {
+  showCamMsg('Allow camera access to play — pewpew is controlled with your hand');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    showCamMsg('This browser cannot use the camera. Try a recent Chrome, Safari or Firefox.', true);
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    .then((stream) => {
+      stream.getTracks().forEach((t) => t.stop());
+      video = createCapture(VIDEO, { flipped: true }, () => hideCamMsg());
+      video.size(900, 700);
+      video.hide();
+      handPose.detectStart(video, gotHand);
+    })
+    .catch((err) => showCamMsg(cameraErrorText(err), true));
+}
+
+function cameraErrorText(err) {
+  const name = err && err.name;
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'Camera access is blocked. Allow it in the browser (camera icon in the address bar) and reload the page.';
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return 'No camera found. pewpew needs a camera — open it on a laptop or a phone.';
+  }
+  return 'The camera could not start. Close other apps that use it and reload the page.';
+}
+
+function showCamMsg(text, isError = false) {
+  const el = document.getElementById('camMsg');
+  el.textContent = text;
+  el.classList.toggle('error', isError);
+  el.classList.remove('hidden');
+}
+
+function hideCamMsg() {
+  document.getElementById('camMsg').classList.add('hidden');
 }
 
 function updateWord() {
@@ -67,7 +103,8 @@ function updateWord() {
 
 function draw() {
 translate(-80,0);
-  image(video, 0, 0);
+  if (video) image(video, 0, 0);
+  else background(0); // no camera (yet)
 
 
   //Получаем значения из слайдеров
