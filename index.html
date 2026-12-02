@@ -26,6 +26,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="icon" href="favicon.png" type="image/png">
+    <script>
+      // The heading is drawn by assets/heat-title.js (WebGL). Hide the plain text right away so it
+      // does not flash before the effect starts; bring it back if the effect has not started in 2.5 s.
+      if (window.WebGL2RenderingContext) {
+        document.documentElement.classList.add('heat');
+        setTimeout(function () { if (!window.__heatOk) document.documentElement.classList.remove('heat'); }, 2500);
+      }
+    </script>
+    <script src="assets/heat-title.js" defer></script>
     <style>
         * {
             margin: 0;
@@ -80,6 +89,7 @@
             line-height: 1;
             margin: 2% 0 3.5rem;
         }
+        .heat h1[data-heat] { color: transparent; }
 
         /* --- grid of tools --- */
         .grid {
@@ -231,7 +241,7 @@
         <a href="https://www.instagram.com/synthymental/" class="synthymental-link">@synthymental</a>
     </div>
 
-    <h1>playground</h1>
+    <h1 data-heat>playground</h1>
 
     <main class="grid">
         <a class="card" href="https://synthymental.com/flexit">

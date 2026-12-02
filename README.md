@@ -27,6 +27,7 @@ favicon.png         site icon (also used by Signal)
 pewpew/  walk/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
 assets/ui.css       shared UI styles (dark panels, pill sliders/buttons) — based on Signal
 assets/ui.js        paints the slider fill for ui.css
+assets/heat-title.js  WebGL "heat" effect of the main page heading (sweeps in once, then follows the pointer)
 assets/previews/    previews on the main page (also used as og:image for link previews)
 404.html            "page not found" + redirects from old addresses (/EXF, /IMGracing, …)
 archive/            projects that are not linked from the main page (see archive/README.md)
