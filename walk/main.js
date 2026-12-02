@@ -22,8 +22,12 @@ const TRAIL_AMOUNT = 0.16;     // how fast the "trails" effect forgets (lower = 
 // ?depth=0 switches it off, ?depth=2 exaggerates it.
 const DEPTH_GAIN = (() => {
   const v = parseFloat(new URLSearchParams(location.search).get('depth'));
-  return Number.isFinite(v) ? Math.max(0, Math.min(4, v)) : 1.4;
+  return Number.isFinite(v) ? Math.max(0, Math.min(4, v)) : 1.0;
 })();
+// anchors: a still thing that is in view and has a frozen card shows how far the camera model
+// has drifted (its fresh box vs its card). All cards are pulled by this much per frame.
+// ?anchors=0 switches it off (to compare)
+const ANCHOR_GAIN = new URLSearchParams(location.search).get('anchors') === '0' ? 0 : 0.06;
 const PASS_FADE = [1.1, 2.0];  // a card fades out between these sizes (× screen) — you "walk through" it
 const PASS_GONE = 2.4;         // …and is removed beyond this
 
@@ -90,6 +94,8 @@ try {
 }
 const tracker = new Tracker();
 const motion = new MotionEstimator(96);
+// ?debug: the inner state is reachable from the console (window.__walk), for tests
+if (new URLSearchParams(location.search).has('debug')) window.__walk = { state, tracker };
 
 // ---------------------------------------------------------------- layout
 let W = 1, H = 1, ratio = 1;
@@ -288,6 +294,49 @@ function autoFreeze(now) {
   }
 }
 
+// The camera model (shift + zoom from motion.js) drifts a little: hand shake, parallax of near
+// things, tilt. A still object that is in view and was frozen tells by how much — its fresh box
+// should sit exactly on its card. Pull all cards (and so the whole frozen world) toward that.
+// Only things and vehicles that stayed put count: people and animals move for real, and a car
+// that drives off stops being an anchor as soon as it leaves its card.
+function alignCardsToAnchors(now) {
+  if (!state.cards.length) return;
+  let sx = 0, sy = 0, sl = 0, ox = 0, oy = 0, n = 0;
+  for (const t of tracker.visible()) {
+    const cat = categoryOf(t.label);
+    if (cat === 'people' || cat === 'animals' || t.alpha < 0.9 || t.misses > 0) continue;
+    let card = null;
+    for (let i = state.cards.length - 1; i >= 0; i--) {
+      if (state.cards[i].id === t.id) { card = state.cards[i]; break; }
+    }
+    if (!card || now - card.born < 400) continue;
+    const a = card.world, b = t.display;
+    if (iou(a, b) < 0.25) continue;
+    // the card may hold only the part of the object that was in the frame: compare shapes
+    if (Math.abs(Math.log((a.w / a.h) / (b.w / b.h))) > 0.25) continue;
+    const ddx = (b.x + b.w / 2) - (a.x + a.w / 2);
+    const ddy = (b.y + b.h / 2) - (a.y + a.h / 2);
+    const dl = 0.5 * Math.log((b.w * b.h) / (a.w * a.h));
+    // small differences are drift; big ones mean the object really moved
+    if (Math.hypot(ddx, ddy) > 0.35 * Math.max(a.w, a.h) || Math.abs(dl) > 0.4) continue;
+    sx += ddx; sy += ddy; sl += dl;
+    ox += a.x + a.w / 2; oy += a.y + a.h / 2;
+    n++;
+  }
+  state.anchors = n;           // for ?debug
+  if (!n) return;
+  const dx = (sx / n) * ANCHOR_GAIN, dy = (sy / n) * ANCHOR_GAIN;
+  const k = Math.exp((sl / n) * ANCHOR_GAIN);
+  ox /= n; oy /= n;
+  for (const c of state.cards) {
+    const w = c.world;
+    w.x = ox + (w.x - ox) * k + dx;
+    w.y = oy + (w.y - oy) * k + dy;
+    w.w *= k;
+    w.h *= k;
+  }
+}
+
 // 0 = just frozen … 1 = gone (always 0 when the echo is off)
 function echoAge(c, now) {
   return state.echo ? Math.min(1, (now - c.born) / state.echo) : 0;
@@ -377,6 +426,7 @@ function frame(now) {
 
   maybeDetect(now);
   tracker.step(dt, now);
+  alignCardsToAnchors(now);
   autoFreeze(now);
 
   // cards go when their echo is over, or when you have walked through them

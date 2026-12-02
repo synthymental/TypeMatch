@@ -27,7 +27,10 @@ Plain ES modules: `main.js` (camera, loop, freezing, overlay, photo/video), `det
 `detector-worker.js` (MediaPipe Tasks Vision 1.2.3, EfficientDet-Lite0, in a module worker; GPU,
 falls back to CPU by itself; `?cpu` / `?gpu` force one), `tracker.js` (IDs), `motion.js` (camera
 shift from the picture, so frozen cards stay put while the phone pans), `gl.js` (WebGL2 effects:
-clean / reveal / thermal / trails / edges, frozen cards).
+clean / reveal / thermal / mosaic / trails / edges, frozen cards; `u_mode` = index in `EFFECTS`).
+`mosaic` = the main page heading's look: cells 1 px wide × a band (screen height / 34) tall, the
+picture averaged over the band, with 25 % of the `iris()` shimmer; objects in colour.
+`?debug` exposes `window.__walk = {state, tracker}` for tests in the console.
 
 Settled behaviour (asked for by the owner):
 - the big round button takes the photo (built and shared inside the tap — iOS Safari only opens
@@ -41,10 +44,15 @@ Settled behaviour (asked for by the owner):
 - depth: walking forward zooms the camera model (`state.cam.z`; screen = world × z + (x, y)).
   `motion.js` estimates zoom by matching the left/right/top/bottom thirds against a frame
   `ZOOM_LAG` (6) frames back: (u_right − u_left) / distance = zoom − 1. Frozen cards grow by
-  zoom^`DEPTH_GAIN` (1.4, `?depth=0` off, `?depth=2` stronger), slide out to the edges, fade
-  between 1.1× and 2× the screen and are removed at 2.4× ("walked through"). Stats show
-  `depth ×z`. On a synthetic zoom video: ±5 % of the true zoom, no drift standing or panning.
-  Not checked on a phone yet
+  zoom^`DEPTH_GAIN` (1.0; was 1.4 and cards slid off near things indoors; `?depth=0` off,
+  `?depth=2` stronger), slide out to the edges, fade between 1.1× and 2× the screen and are
+  removed at 2.4× ("walked through"). Stats show `depth ×z`. On a synthetic zoom video: ±5 % of
+  the true zoom, no drift standing or panning.
+- anchors (`alignCardsToAnchors`): a still thing / vehicle that is in view and has a card shows
+  the model's drift (fresh box vs card); all cards are pulled by `ANCHOR_GAIN` (0.06) of it per
+  frame. People / animals never count; a big difference (> 0.35 × size or ×1.5 in area) = it
+  really moved, not used. `?anchors=0` to compare. Synthetic parallax test (object nearer than
+  the background): card-vs-object IoU 0.67 without, 0.89–0.98 with
 - video: recorded at ≤ 0.6 MP, frames handed over with `requestFrame()` (captureStream(30) dropped
   every other frame); on iPhone it was ~17 fps before this fix — not re-checked on a phone yet
 

@@ -3,7 +3,8 @@
 //
 // Coordinates passed in are "p-space": 0..1 across the canvas, y pointing down.
 
-export const EFFECTS = ['clean', 'reveal', 'thermal', 'trails', 'edges'];
+// the order is the order of the effect button; the scene shader checks u_mode by these indices
+export const EFFECTS = ['clean', 'reveal', 'thermal', 'mosaic', 'trails', 'edges'];
 const MAX_BOXES = 16;
 
 const FULLSCREEN_VS = `#version 300 es
@@ -45,6 +46,18 @@ vec3 thermal(float t) {
   return mix(c, vec3(1.0, 1.0, 0.85), smoothstep(0.8, 1.0, t));
 }
 
+// shimmer for "mosaic" (same loop as the main page heading): red, pink, white, cyan, blue, green
+vec3 iris(float t) {
+  t = fract(t);
+  vec3 c = mix(vec3(1.0, 0.1, 0.3), vec3(1.0, 0.55, 0.7), smoothstep(0.0, 0.12, t));
+  c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.12, 0.22, t));
+  c = mix(c, vec3(0.3, 0.92, 1.0), smoothstep(0.22, 0.34, t));
+  c = mix(c, vec3(0.2, 0.3, 1.0), smoothstep(0.34, 0.48, t));
+  c = mix(c, vec3(0.15, 0.95, 0.45), smoothstep(0.48, 0.64, t));
+  c = mix(c, vec3(0.8, 1.0, 0.3), smoothstep(0.64, 0.76, t));
+  return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.76, 1.0, t));
+}
+
 void main() {
   vec2 p = gl_FragCoord.xy / u_res;
   p.y = 1.0 - p.y;
@@ -62,7 +75,21 @@ void main() {
   } else if (u_mode == 2) {     // thermal: objects run hot
     float t = luma(c);
     c = mix(thermal(t * 0.5), thermal(0.5 + t * 0.5), m);
-  } else if (u_mode == 4) {     // edges: line drawing of the world, objects in colour
+  } else if (u_mode == 3) {     // mosaic: like the main page heading — cells 1 px wide and a band
+                                // tall, each the soft colour at the middle of its band, plus a
+                                // little iridescent gradient; objects in colour
+    float band = max(6.0, floor(u_res.y / 34.0));
+    float yq = (floor(gl_FragCoord.y / band) + 0.5) * band;
+    vec2 q = vec2(gl_FragCoord.x, yq) / u_res;
+    q.y = 1.0 - q.y;
+    vec3 s = vec3(0.0);              // soft: averaged over the height of the band
+    for (int j = -3; j <= 3; j++) s += vid(q + vec2(0.0, float(j) * band * 0.16 / u_res.y));
+    s /= 7.0;
+    float l = luma(s);
+    float hue = q.x * 1.2 + q.y * 0.5 + l * 0.7 - u_time * 0.12;
+    vec3 world = mix(s, iris(hue) * (0.3 + 0.9 * l), 0.25);
+    c = mix(world, c * 1.05, m);
+  } else if (u_mode == 5) {     // edges: line drawing of the world, objects in colour
     vec2 uv = p * u_cover.xy + u_cover.zw;
     vec2 o = u_texel * 1.5;
     float tl = luma(texture(u_video, uv + vec2(-o.x, -o.y)).rgb);
