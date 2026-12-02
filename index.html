@@ -35,18 +35,22 @@
 
         body {
             font-family: 'Inter', sans-serif;
-            font-size: 40px;
             background-color: #000;
             color: #fff;
             min-height: 100vh;
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding-top: 1rem;
-            padding-bottom: 4rem;
+            padding: 1rem 0 4rem;
             text-align: center;
         }
 
+        a {
+            color: #fff;
+            text-decoration: none;
+        }
+
+        /* --- header: instagram pill + big title --- */
         .top-links {
             width: 100%;
             height: 40px;
@@ -60,122 +64,147 @@
             transform: translateX(-50%);
             padding: 10px 20px;
             font-size: 20px;
-            text-decoration: none;
-            color: #fff;
             border-radius: 25px;
+            border: 1px solid #fff;
             transition: background-color 0.3s ease;
-            border: 1px solid rgba(255, 255, 255);
         }
 
         .synthymental-link:hover {
-            background-color: rgba(255, 0, 0);
-            border-color: #000000;
-            color: #000000;
+            background-color: #f00;
+            border-color: #000;
+            color: #000;
         }
 
         h1 {
-            font-size: 128px;
-            margin-top: 4%;
-            margin-bottom: 2rem;
+            font-size: clamp(56px, 11vw, 128px);
+            line-height: 1;
+            margin: 2% 0 3.5rem;
         }
 
-        ul {
-            list-style: none;
-            margin-top: 3%;
+        /* --- grid of tools --- */
+        .grid {
+            width: min(1200px, calc(100% - 32px));
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
         }
 
-        li {
-            margin-bottom: 1.1rem;
-            position: relative;
+        .card {
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+            text-align: left;
+            background-color: #111;
+            border: 1px solid #242424;
+            border-radius: 26px;
+            transition: background-color 0.25s, border-color 0.25s, transform 0.25s;
+            -webkit-tap-highlight-color: transparent;
         }
 
-        a {
-            color: #fff;
-            text-decoration: none;
+        .card:hover {
+            background-color: #161616;
+            border-color: #4a4a4a;
+            transform: translateY(-3px);
+        }
+
+        .card:active {
+            transform: scale(0.985);
+        }
+
+        .card-media {
+            display: block;
+            overflow: hidden;
+            border-radius: 18px;
+            background-color: #1a1a1a;
+            aspect-ratio: 7 / 5;
+        }
+
+        .card-media img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s ease;
+        }
+
+        .card:hover .card-media img {
+            transform: scale(1.04);
+        }
+
+        .card-text {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 3px;
+            padding: 14px 8px 6px;
+        }
+
+        .card .name {
+            font-size: 24px;
+            font-weight: 500;
+        }
+
+        .card .desc {
+            font-size: 14px;
+            line-height: 1.35;
+            color: #8a8a8a;
+            transition: color 0.25s;
+        }
+
+        .card:hover .desc {
+            color: #bbb;
+        }
+
+        /* --- about, apart from the tools --- */
+        .about-link {
+            margin-top: 4.5rem;
+            font-size: 40px;
             transition: color 0.3s ease;
         }
 
-        a:hover {
+        .about-link:hover {
             color: #aaa;
         }
 
-        /* name of the tool + one line about what it does */
-        .tool { display: inline-flex; flex-direction: column; align-items: center; }
-        .tool .name { position: relative; z-index: 2; }
-        .tool .desc {
-            position: relative; z-index: 2;
-            font-size: 15px; color: #8a8a8a; margin-top: 2px; letter-spacing: 0.01em;
-        }
-        .tool:hover .desc { color: #bbb; }
-
-        /* hover preview (desktop): follows the cursor, see the script below */
-        .preview {
-            position: fixed;
-            z-index: 1;
-            top: 0;
-            left: 0;
-            width: 560px;
-            height: 400px;
-            background-color: #111;
-            background-size: cover;
-            background-position: center;
-            border-radius: 14px;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.5s ease;
+        /* tablet: two columns */
+        @media (max-width: 1000px) {
+            .grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
         }
 
-        li:hover .preview {
-            opacity: 0.9;
-        }
+        /* phone: one column, name above the description */
+        @media (max-width: 640px) {
+            .top-links {
+                margin-bottom: 30px;
+            }
 
-        /* about стоит отдельно от списка тулов */
-        li.about-item {
-            margin-top: 4rem;
-        }
-
-        @media (max-width: 768px) {
-            body {
-                font-size: 28px;
+            .synthymental-link {
+                font-size: 14px;
             }
 
             h1 {
-                font-size: min(64px, 16vw); /* "playground" fits narrow phones */
-                margin-bottom: 1rem;
+                font-size: min(64px, 16vw);
+                margin-bottom: 1.75rem;
             }
 
-            .top-links a {
-                font-size: 14px;
+            .grid {
+                grid-template-columns: 1fr;
+                gap: 16px;
             }
 
-            ul {
-                width: 100%;
-                padding: 0 16px;
+            .card-text {
+                gap: 2px;
+                padding: 12px 6px 4px;
             }
 
-            li {
-                margin-bottom: 2rem;
+            .card .name {
+                font-size: 22px;
             }
 
-            .tool .desc {
-                font-size: 14px;
-            }
-
-            /* phones have no hover: every tool shows its picture under the name */
-            .preview,
-            li:hover .preview {
-                position: static;
-                display: block;
-                width: 100%;
-                max-width: 360px;
-                height: 200px;
-                margin: 10px auto 0;
-                opacity: 1;
-                transform: none !important;
-            }
-
-            li.about-item {
-                margin-top: 2rem;
+            .about-link {
+                margin-top: 3rem;
+                font-size: 28px;
             }
         }
     </style>
@@ -189,54 +218,34 @@
 
     <h1>playground</h1>
 
-    <ul>
-        <li>
-            <a class="tool" href="https://synthymental.com/signal"><span class="name">signal</span><span class="desc">dithering for photos and webcam</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-signal.png');"></div>
-        </li>
-        <li>
-            <a class="tool" href="https://synthymental.com/flexit"><span class="name">flex it</span><span class="desc">flexible noise grid for text and images</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-flexit.jpg');"></div>
-        </li>
-        <li>
-            <a class="tool" href="https://synthymental.com/racimg"><span class="name">racimg</span><span class="desc">drive an image around, leave a trail</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-racimg.jpg');"></div>
-        </li>
-        <li>
-            <a class="tool" href="https://synthymental.com/pewpew"><span class="name">pewpew</span><span class="desc">shoot letters out of your finger · camera</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-pewpew.png');"></div>
-        </li>
-        <li>
-            <a class="tool" href="https://synthymental.com/vision"><span class="name">vision</span><span class="desc">object detection for photos, video and webcam</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-vision.jpg');"></div>
-        </li>
-        <li>
-            <a class="tool" href="https://synthymental.com/HMF.js/"><span class="name">heavy mental font</span><span class="desc">metal lettering that grows like coral</span></a>
-            <div class="preview" style="background-image: url('assets/previews/preview-hmf.png');"></div>
-        </li>
-        <li class="about-item">
-            <a class="tool" href="https://synthymental.com/about"><span class="name">about</span></a>
-            <div class="preview" style="background-image: url('about/about.jpg');"></div>
-        </li>
-    </ul>
+    <main class="grid">
+        <a class="card" href="https://synthymental.com/signal">
+            <span class="card-media"><img src="assets/previews/preview-signal.png" alt="signal — dithered portrait" loading="lazy"></span>
+            <span class="card-text"><span class="name">signal</span><span class="desc">dithering for photos and webcam</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/flexit">
+            <span class="card-media"><img src="assets/previews/preview-flexit.jpg" alt="flex it — grid of letter keys" loading="lazy"></span>
+            <span class="card-text"><span class="name">flex it</span><span class="desc">flexible noise grid for text and images</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/racimg">
+            <span class="card-media"><img src="assets/previews/preview-racimg.jpg" alt="racimg — car trail in a figure eight" loading="lazy"></span>
+            <span class="card-text"><span class="name">racimg</span><span class="desc">drive an image around, leave a trail</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/pewpew">
+            <span class="card-media"><img src="assets/previews/preview-pewpew.png" alt="pewpew — letters flying from a hand" loading="lazy"></span>
+            <span class="card-text"><span class="name">pewpew</span><span class="desc">shoot letters out of your finger · camera</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/vision">
+            <span class="card-media"><img src="assets/previews/preview-vision.jpg" alt="vision — a car found by object detection" loading="lazy"></span>
+            <span class="card-text"><span class="name">vision</span><span class="desc">object detection for photos, video and webcam</span></span>
+        </a>
+        <a class="card" href="https://synthymental.com/HMF.js/">
+            <span class="card-media"><img src="assets/previews/preview-hmf.png" alt="heavy mental font — metal lettering" loading="lazy"></span>
+            <span class="card-text"><span class="name">heavy mental font</span><span class="desc">metal lettering that grows like coral</span></span>
+        </a>
+    </main>
 
-    <script>
-        // Desktop: the preview appears next to the cursor instead of a fixed spot over the list
-        (function () {
-            if (!window.matchMedia('(hover: hover) and (min-width: 769px)').matches) return;
-            document.querySelectorAll('li').forEach(function (li) {
-                var preview = li.querySelector('.preview');
-                if (!preview) return;
-                li.addEventListener('mousemove', function (e) {
-                    var w = preview.offsetWidth, h = preview.offsetHeight, gap = 32;
-                    var x = e.clientX + gap;
-                    if (x + w > window.innerWidth - 16) x = e.clientX - gap - w; // flip to the left side
-                    var y = Math.min(Math.max(16, e.clientY - h / 2), window.innerHeight - h - 16);
-                    preview.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
-                });
-            });
-        })();
-    </script>
+    <a class="about-link" href="https://synthymental.com/about">about</a>
 
 </body>
 
