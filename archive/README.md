@@ -11,6 +11,7 @@ is self-contained and still works at `https://synthymental.com/archive/<folder>/
 | `NB/` | Hand-tracking text sketches (1–4) | `/NB/` |
 | `NBCC/` | Coral text / p5 sketches | `/NBCC/` |
 | `classification/` | Object detector (ml5 COCO-SSD) | `/classification/` |
+| `vision/` | vision — object detection for photos, video and webcam (p5; detector copied from walk) | `/vision/` (now redirects to `/walk/`) |
 | `merc/HrDemoTool/` | HR demo tool (Cavalry WASM player) | `/merc/HrDemoTool/` |
 | `tools/` | Older pewpew copies (`tools/pewpew.html`, `tools/2/`) | `/tools/` |
 | `coming-soon/` | "coming soon" tools page with its styles and fonts | `/tools.html`, `/styles.css`, `/files/` |

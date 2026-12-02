@@ -7,7 +7,7 @@
 import { Renderer, EFFECTS } from './gl.js';
 import { Tracker } from './tracker.js';
 import { MotionEstimator } from './motion.js';
-import { detectorFromUrl } from '../detector.js';
+import { detectorFromUrl } from './detector.js';
 
 const DET_SIZE = 512;          // longest side of the frame sent to the detector
 const DET_MIN_INTERVAL = 50;   // ms, at most ~20 detections a second (battery, heat)
@@ -45,8 +45,8 @@ const octx = overlay.getContext('2d');
 const ui = {
   intro: $('intro'), introStatus: $('intro-status'), start: $('btn-start'),
   hud: $('hud'), stats: $('stats'), toast: $('toast'),
-  effect: $('btn-effect'), auto: $('btn-auto'), freeze: $('btn-freeze'), clear: $('btn-clear'),
-  photo: $('btn-photo'), rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'),
+  effect: $('btn-effect'), auto: $('btn-auto'), shutter: $('btn-shutter'), clear: $('btn-clear'),
+  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'),
 };
 
 const state = {
@@ -251,14 +251,6 @@ function freeze(track, now) {
   track.lastFreeze = now;
   track.freezeBox = { ...track.display };
   return true;
-}
-
-function freezeAll() {
-  const now = performance.now();
-  let n = 0;
-  for (const t of tracker.visible()) if (t.alpha > 0.5 && freeze(t, now)) n++;
-  flashUntil = now + 120;
-  if (!n) toast(detector.ready ? 'Nothing in view yet' : 'The model is still loading', 1400);
 }
 
 function autoFreeze(now) {
@@ -602,9 +594,8 @@ function showIntroError(text) {
 }
 
 ui.start.addEventListener('click', startCamera);
-ui.freeze.addEventListener('click', freezeAll);
 ui.clear.addEventListener('click', () => { clearCards(); toast('Cleared', 900); });
-ui.photo.addEventListener('click', takePhoto);
+ui.shutter.addEventListener('click', takePhoto);
 ui.save.addEventListener('click', savePending);
 ui.rec.addEventListener('click', toggleRecording);
 ui.effect.textContent = state.effect;

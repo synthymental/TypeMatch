@@ -11,8 +11,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/](https://synthymental.com/) | `index.html` | Main page with the list of tools |
 | [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **signal** — image dithering tool |
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
-| [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection (MediaPipe EfficientDet-Lite0 in a worker, shared with walk) |
-| [/vision/walk](https://synthymental.com/vision/walk/) | `vision/walk/` | **walk** (MVP) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
+| [/walk](https://synthymental.com/walk/) | `walk/` | **walk** (MVP) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
 | [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text (5 fonts), images and the camera, PNG / video export |
@@ -25,7 +24,7 @@ index.html          main page
 signal.html, 3.png  Signal — kept at the root on purpose; never change its processing code
                     (Web Worker "workerCode", prepareImageSource, the draw() pipeline)
 favicon.png         site icon (also used by Signal)
-pewpew/  vision/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
+pewpew/  walk/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
 assets/ui.css       shared UI styles (dark panels, pill sliders/buttons) — based on Signal
 assets/ui.js        paints the slider fill for ui.css
 assets/previews/    previews on the main page (also used as og:image for link previews)
@@ -53,16 +52,16 @@ Building blocks: `.top-links` (← Back / synthymental), `.content` > `.sidebar`
 `.controls-block` panels, `.control-group` with a label and `input[type=range]`, `.segmented`,
 `.button-row` / `.button` (`.primary`, `.active`), `.text-input`, `.select`, `.color-row`, `.check`,
 `.hint`, `.footer`, and `details.advanced` for a collapsible "Advanced" panel.
-Used by flex it, racimg, pewpew, vision and heavy mental font. Signal keeps its own inline copy.
-`vision/walk` is a full-screen camera app and has its own inline styles.
+Used by flex it, racimg, pewpew and heavy mental font. Signal keeps its own inline copy.
+`walk` is a full-screen camera app and has its own inline styles.
 
-### vision/walk
+### walk
 
 Plain ES modules, no p5:
 
 ```
 main.js              camera, main loop, freezing, overlay (boxes and labels), photo / video export
-../detector.js       shared with vision/: runs ../detector-worker.js (MediaPipe ObjectDetector,
+detector.js          runs detector-worker.js (MediaPipe ObjectDetector,
                      EfficientDet-Lite0, 80 COCO classes) in a module worker, GPU → CPU fallback
 tracker.js           keeps IDs between detections (class + overlap / distance), smooths the boxes
 motion.js            camera motion from the picture itself (tiny grey frame, block matching),

@@ -8,7 +8,7 @@ let isMediaReady = false;
 let isProcessing = false;
 let isDetecting = false;
 
-// The network runs in its own thread (../vision/detector.js + detector-worker.js), so the page
+// The network runs in its own thread (detector.js + detector-worker.js, copies of walk's), so the page
 // never freezes while the model loads or thinks. ?cpu / ?gpu pick where it runs.
 let detector = null;
 let detections = [];

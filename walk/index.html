@@ -13,16 +13,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#000000">
-    <title>walk — vision</title>
+    <title>walk — synthymental</title>
     <meta name="description" content="Walk with your phone camera: people, cars and animals are detected, tracked and frozen in space as you move. By synthymental.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="synthymental">
     <meta property="og:title" content="walk — tracked objects frozen in space">
     <meta property="og:description" content="Walk with your phone camera: people, cars and animals are detected, tracked and frozen in space as you move. By synthymental.">
-    <meta property="og:url" content="https://synthymental.com/vision/walk/">
+    <meta property="og:url" content="https://synthymental.com/walk/">
     <meta property="og:image" content="https://synthymental.com/assets/previews/preview-walk.jpg">
     <meta name="twitter:card" content="summary_large_image">
-    <link rel="icon" href="../../favicon.png" type="image/png">
+    <link rel="icon" href="../favicon.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -133,7 +133,7 @@
     <video id="video" playsinline muted autoplay></video>
 
     <header class="hud-top">
-        <a class="pill" href="https://synthymental.com/vision">← Back</a>
+        <a class="pill" href="https://synthymental.com/">← Back</a>
         <div class="pill stats hidden" id="stats"></div>
     </header>
 
@@ -146,24 +146,22 @@
             <button class="pill" data-filter="people">people</button>
             <button class="pill" data-filter="vehicles">vehicles</button>
             <button class="pill" data-filter="animals">animals</button>
-            <button class="pill" id="btn-clear">clear</button>
         </div>
         <div class="row controls">
             <button class="pill" id="btn-effect">reveal</button>
             <button class="pill on" id="btn-auto">auto</button>
-            <button class="shutter" id="btn-freeze" aria-label="Freeze everything in view"></button>
-            <button class="pill" id="btn-photo">photo</button>
+            <button class="shutter" id="btn-shutter" aria-label="Take a photo"></button>
+            <button class="pill" id="btn-clear">clear</button>
             <button class="pill" id="btn-rec"><span class="dot"></span><span id="rec-label">rec</span></button>
         </div>
     </footer>
 
     <section class="intro" id="intro">
-        <h1>walk <span>/ vision</span></h1>
-        <p>Walk around with the camera. People, cars and animals get boxes and IDs, and are frozen in space as you move. Tap a box or the big button to freeze it yourself.</p>
+        <h1>walk</h1>
+        <p>Walk around with the camera. People, cars and animals get boxes and IDs, and are frozen in space as you move. Tap a box to freeze it yourself; the big button takes a photo.</p>
         <button class="pill start" id="btn-start">Start camera</button>
         <div class="status" id="intro-status">Loading the detection model…</div>
         <div class="links">
-            <a href="https://synthymental.com/vision">vision</a>
             <a href="https://synthymental.com/">synthymental</a>
         </div>
     </section>
