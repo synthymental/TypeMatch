@@ -40,12 +40,13 @@ void main() {
   vec4 p = texture(u_prev, uv);
   float n = texture(u_prev, uv + vec2(u_texel.x, 0.0)).r + texture(u_prev, uv - vec2(u_texel.x, 0.0)).r
           + texture(u_prev, uv + vec2(0.0, u_texel.y)).r + texture(u_prev, uv - vec2(0.0, u_texel.y)).r;
-  float h = mix(p.r, n * 0.25, 0.4) * u_decay - 0.0025;
+  // little sideways spread: a trail keeps its bell-shaped profile, so its hot core narrows to a point as it cools
+  float h = mix(p.r, n * 0.25, 0.12) * u_decay - 0.0025;
   vec2 s = vec2(u_aspect, 1.0);
   vec2 pa = uv * s - u_a * s, ba = (u_b - u_a) * s;
   float t = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
   float d = length(pa - ba * t);
-  h = clamp(h + u_amt * exp(-d * d / (u_r * u_r)), 0.0, 1.0);
+  h = clamp(h + u_amt * mix(0.55, 1.0, t) * exp(-d * d / (u_r * u_r)), 0.0, 1.0);
   outColor = vec4(h, max(max(p.g, smoothstep(0.02, 0.2, h)), u_revealFloor), 0.0, 1.0);
 }`;
 
@@ -271,6 +272,8 @@ void main() {
   let brush = null;           // {ax, ay, bx, by, amt} for the next frame, in uv (y up)
   let lastPt = null;
   let lastInput = 0;
+  let hoverPt = null;         // where the pointer rests over the heading: it keeps heating there
+  const HOLD = 0.15;          // heat per frame under a resting pointer, enough to stay melted
 
   function toUv(e) {
     const r = canvas.getBoundingClientRect();
@@ -290,13 +293,26 @@ void main() {
   function onMove(e) {
     if (!introDone) return;
     const p = toUv(e);
+    hoverPt = p;
     if (!p) { lastPt = null; return; }
     const moved = lastPt ? Math.hypot((p.x - lastPt.x) * cw, (p.y - lastPt.y) * ch) : 0;
-    addStroke(p, Math.min(1, 0.45 + moved * 0.02));
+    addStroke(p, Math.min(0.85, 0.4 + moved * 0.015));
+  }
+  function release(e) {
+    if (e.pointerType !== 'mouse') hoverPt = null; // a finger lifted: stop heating
+    lastPt = null;
   }
   document.addEventListener('pointermove', onMove, { passive: true });
-  document.addEventListener('pointerdown', (e) => { if (introDone) { lastPt = null; const p = toUv(e); if (p) addStroke(p, 0.7); } }, { passive: true });
-  document.addEventListener('pointerleave', () => { lastPt = null; });
+  document.addEventListener('pointerdown', (e) => {
+    if (!introDone) return;
+    lastPt = null;
+    const p = toUv(e);
+    hoverPt = p;
+    if (p) addStroke(p, 0.7);
+  }, { passive: true });
+  document.addEventListener('pointerup', release, { passive: true });
+  document.addEventListener('pointercancel', release, { passive: true });
+  document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) { hoverPt = null; lastPt = null; } });
 
   // ------------------------------------------------------------ frames
   let running = false;
@@ -328,6 +344,12 @@ void main() {
       const b = introBrush(now);
       if (b) brush = b;
       if (introDone) lastPt = null;
+      lastInput = now;
+    } else if (hoverPt) {
+      // a resting pointer keeps the letters under it melted (and the loop awake)
+      brush = brush
+        ? { ...brush, amt: Math.max(brush.amt, HOLD) }
+        : { ax: hoverPt.x, ay: hoverPt.y, bx: hoverPt.x, by: hoverPt.y, amt: HOLD };
       lastInput = now;
     }
 
