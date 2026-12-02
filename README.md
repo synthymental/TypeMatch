@@ -12,7 +12,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/signal](https://synthymental.com/signal) | `signal.html`, `3.png` | **signal** — image dithering tool |
 | [/pewpew](https://synthymental.com/pewpew) | `pewpew/` | **pewpew** — hand-tracked physics toy (p5.js + ml5 handPose + matter.js) |
 | [/vision](https://synthymental.com/vision) | `vision/` | **vision** — object detection (MediaPipe EfficientDet-Lite0 in a worker, shared with walk) |
-| [/vision/walk](https://synthymental.com/vision/walk/) | `vision/walk/` | **walk** (MVP, not on the main page yet) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
+| [/vision/walk](https://synthymental.com/vision/walk/) | `vision/walk/` | **walk** (MVP) — phone camera: objects are detected, tracked with IDs and frozen in space as you move; 5 shader looks, photo / video export |
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
 | [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text (5 fonts), images and the camera, PNG / video export |
