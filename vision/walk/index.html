@@ -112,6 +112,11 @@
             font-size: 13px; padding: 9px 14px; min-height: 0; transition: opacity 0.25s; opacity: 0; pointer-events: none;
         }
         .toast.show { opacity: 1; }
+        .save {
+            position: fixed; left: 50%; top: calc(var(--safe-t) + 64px); z-index: 7; transform: translateX(-50%);
+            background: #fff; color: #000; border-color: #fff; font-weight: 600; padding: 12px 20px;
+        }
+        button.save:active { transform: translateX(-50%) scale(0.96); } /* keep it centred while pressed */
 
         @media (max-width: 370px) {
             .pill { padding: 9px 10px; font-size: 12px; }
@@ -133,6 +138,7 @@
     </header>
 
     <div class="pill toast" id="toast"></div>
+    <button class="pill save hidden" id="btn-save">Save photo ↓</button>
 
     <footer class="hud-bottom hidden" id="hud">
         <div class="row chips" id="filters">

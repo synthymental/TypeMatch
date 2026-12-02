@@ -46,7 +46,7 @@ const ui = {
   intro: $('intro'), introStatus: $('intro-status'), start: $('btn-start'),
   hud: $('hud'), stats: $('stats'), toast: $('toast'),
   effect: $('btn-effect'), auto: $('btn-auto'), freeze: $('btn-freeze'), clear: $('btn-clear'),
-  photo: $('btn-photo'), rec: $('btn-rec'), recLabel: $('rec-label'), filters: $('filters'),
+  photo: $('btn-photo'), rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'),
 };
 
 const state = {
@@ -321,6 +321,13 @@ function frame(now) {
   tracker.step(dt, now);
   autoFreeze(now);
 
+  const live = draw(now);
+  if (recorder) composite(recorder.ctx, recorder.canvas);
+  updateStats(now, live.length);
+}
+
+// camera + effect + frozen cards (WebGL), then boxes and labels (2D overlay)
+function draw(now) {
   const L = cover();
   const live = tracker.visible();
   const boxes = live.filter((t) => t.alpha > 0.5).map((t) => {
@@ -353,10 +360,7 @@ function frame(now) {
     pixelRatio: ratio,
   });
   drawOverlay(now, live);
-
-  if (recorder) composite(recorder.ctx, recorder.canvas);
-  if (photoRequested) { photoRequested = false; savePhoto(); flashUntil = now + 90; }
-  updateStats(now, live.length);
+  return live;
 }
 
 // ---------------------------------------------------------------- overlay (boxes, labels)
@@ -462,14 +466,27 @@ function composite(ctx, canvas) {
   ctx.drawImage(overlay, 0, 0, canvas.width, canvas.height);
 }
 
-let photoRequested = false;
-function savePhoto() {
-  // runs right after a render, while the WebGL picture is still there to copy
+// Everything happens inside the tap: iOS Safari opens the share sheet only from a tap,
+// so the photo cannot wait for the next frame or an async toBlob.
+function takePhoto() {
+  if (!state.running) return;
+  draw(performance.now()); // a fresh frame, so the WebGL picture is there to copy
   const c = document.createElement('canvas');
   c.width = glCanvas.width;
   c.height = glCanvas.height;
   composite(c.getContext('2d'), c);
-  c.toBlob((blob) => blob && saveFile(blob, `walk-${stamp()}.png`), 'image/png');
+  const blob = dataUrlToBlob(c.toDataURL('image/jpeg', 0.92));
+  flashUntil = performance.now() + 90;
+  saveFile(blob, `walk-${stamp()}.jpg`);
+}
+
+function dataUrlToBlob(url) {
+  const comma = url.indexOf(',');
+  const type = url.slice(5, url.indexOf(';'));
+  const bin = atob(url.slice(comma + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }
 
 let recorder = null;
@@ -515,17 +532,28 @@ function toggleRecording() {
   recTimer = setInterval(tick, 500);
 }
 
+// On phones the share sheet puts it straight into Photos. navigator.share is called before
+// any await, so it still counts as part of the tap that asked for it.
 async function saveFile(blob, name) {
-  // on phones the share sheet lets you put it straight into Photos
   const file = new File([blob], name, { type: blob.type });
   const phone = window.matchMedia('(pointer: coarse)').matches;
   if (phone && navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); return; } catch (err) { if (err.name === 'AbortError') return; }
+    try {
+      await navigator.share({ files: [file] });
+    } catch (err) {
+      // the tap was too long ago (e.g. a long video): one more tap opens the share sheet
+      if (err.name !== 'AbortError') offerSave(file);
+    }
+    return;
   }
-  const url = URL.createObjectURL(blob);
+  download(file);
+}
+
+function download(file) {
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = name;
+  a.download = file.name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -536,6 +564,23 @@ function stamp() {
   const d = new Date();
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+}
+
+let pendingFile = null;
+let saveTimer = null;
+function offerSave(file) {
+  pendingFile = file;
+  ui.save.textContent = file.type.startsWith('video') ? 'Save video ↓' : 'Save photo ↓';
+  ui.save.classList.remove('hidden');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => ui.save.classList.add('hidden'), 20000);
+}
+function savePending() {
+  const file = pendingFile;
+  pendingFile = null;
+  ui.save.classList.add('hidden');
+  if (!file) return;
+  navigator.share({ files: [file] }).catch((err) => { if (err.name !== 'AbortError') download(file); });
 }
 
 // ---------------------------------------------------------------- UI
@@ -559,7 +604,8 @@ function showIntroError(text) {
 ui.start.addEventListener('click', startCamera);
 ui.freeze.addEventListener('click', freezeAll);
 ui.clear.addEventListener('click', () => { clearCards(); toast('Cleared', 900); });
-ui.photo.addEventListener('click', () => { photoRequested = true; });
+ui.photo.addEventListener('click', takePhoto);
+ui.save.addEventListener('click', savePending);
 ui.rec.addEventListener('click', toggleRecording);
 ui.effect.textContent = state.effect;
 ui.effect.addEventListener('click', () => {
