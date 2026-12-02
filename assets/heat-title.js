@@ -88,15 +88,16 @@ vec3 hotPalette(float x) {
   return mix(c, vec3(1.0, 0.2, 0.36), smoothstep(0.82, 1.0, x));                        // red core
 }
 
-// the shimmer of the mosaic: red-heavy loop through pink, white, cyan and blue
+// the shimmer of the mosaic: a loop through red, pink, white, cyan, blue and green
 vec3 iris(float t) {
   t = fract(t);
-  vec3 c = mix(vec3(1.0, 0.1, 0.3), vec3(1.0, 0.6, 0.7), smoothstep(0.0, 0.16, t));
-  c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.16, 0.28, t));
-  c = mix(c, vec3(0.3, 0.92, 1.0), smoothstep(0.28, 0.42, t));
-  c = mix(c, vec3(0.25, 0.35, 1.0), smoothstep(0.42, 0.54, t));
-  c = mix(c, vec3(0.95, 0.15, 0.45), smoothstep(0.54, 0.7, t));
-  return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.7, 1.0, t));
+  vec3 c = mix(vec3(1.0, 0.1, 0.3), vec3(1.0, 0.55, 0.7), smoothstep(0.0, 0.12, t));   // red → pink
+  c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.12, 0.22, t));                       // white
+  c = mix(c, vec3(0.3, 0.92, 1.0), smoothstep(0.22, 0.34, t));                        // cyan
+  c = mix(c, vec3(0.2, 0.3, 1.0), smoothstep(0.34, 0.48, t));                         // blue
+  c = mix(c, vec3(0.15, 0.95, 0.45), smoothstep(0.48, 0.64, t));                      // green
+  c = mix(c, vec3(0.8, 1.0, 0.3), smoothstep(0.64, 0.76, t));                         // yellow-green
+  return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.76, 1.0, t));                       // back to red
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -108,10 +109,10 @@ void main() {
   // mosaic: where it is hot the picture is cut into horizontal bands; inside a band every column
   // takes the colour of the band's middle line, so the letters turn into vertical lines with
   // stepped edges. Bands switch on one by one as the heat rises, slip sideways and flicker.
-  float m = smoothstep(0.25, 0.6, h);
+  float m = smoothstep(0.18, 0.5, h);
   float bi = floor(gl_FragCoord.y / u_band);
   float tick = floor(u_time * 7.0);
-  float on = step(hash(vec2(bi, tick)), m) * step(0.02, m);
+  float on = step(hash(vec2(bi, tick)), m * 1.4) * step(0.02, m);
   float slip = (hash(vec2(bi, tick + 13.0)) - 0.5) * u_band * 1.6 * m * on;
   vec2 fc = vec2(gl_FragCoord.x + slip, mix(gl_FragCoord.y, (bi + 0.5) * u_band, on));
   vec2 tuv = vec2(fc.x / u_res.x, 1.0 - fc.y / u_res.y);
@@ -137,7 +138,7 @@ void main() {
 
   if (on > 0.5) {
     // shimmering colours along the lines, and red / cyan fringes on the letter edges
-    float hue = fc.x / u_res.x * 2.2 + bi * 0.17 - u_time * 0.4;
+    float hue = fc.x / u_res.x * 1.6 + bi * 0.21 - u_time * 0.4;
     float lines = 0.82 + 0.18 * cos(6.2832 * fc.x / u_stripe);      // fine vertical hatching
     c = mix(c, iris(hue) * (0.45 + 0.65 * s) * lines, m * 0.85);
     vec2 sp = vec2(u_split / u_textSize.x, 0.0);
@@ -371,7 +372,7 @@ void main() {
     gl.uniform2f(draw.u.u_textSize, canvas.width, canvas.height);
     gl.uniform2f(draw.u.u_wobble, (fontPx * 0.035) / cw, (fontPx * 0.035) / ch);
     gl.uniform1f(draw.u.u_fadePx, fade * dpr);
-    gl.uniform1f(draw.u.u_band, Math.max(4, fontPx * dpr * 0.11));
+    gl.uniform1f(draw.u.u_band, Math.max(8, fontPx * dpr * 0.24)); // tall bands = long vertical lines
     gl.uniform1f(draw.u.u_stripe, Math.max(2, 3 * dpr));
     gl.uniform1f(draw.u.u_split, Math.max(1, fontPx * dpr * 0.025));
     gl.uniform1f(draw.u.u_maxRadius, fontPx * dpr * 0.42); // blur radius at full heat ≈ 0.42 em
