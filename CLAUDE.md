@@ -35,8 +35,13 @@ picture averaged over the band, with 25 % of the `iris()` shimmer; objects in co
 Settled behaviour (asked for by the owner):
 - the big round button takes the photo (built and shared inside the tap — iOS Safari only opens
   the share sheet from a tap); a "Save photo/video" button appears if the share is refused
-- objects are frozen by tapping a box or by "auto"; class switches people / vehicles / animals /
-  things, all on (random "things" stay, but can be switched off)
+- freeze button cycles `state.freezeMode`: auto (freezes by itself + tap) → tap (only a tap on a
+  box) → follow (never freezes, frozen cards are hidden but kept, boxes just follow objects);
+  class switches people / vehicles / animals / things, all on (random "things" stay, but can be
+  switched off)
+- invert (`state.invert`, chip after "things"): the effect goes on the live objects and the world
+  stays real (`u_invert` flips the box mask in the scene shader); with mosaic + invert the frozen
+  cards are mosaicked too (`u_band` in the card shader)
 - duplicates are merged (`mergeDuplicates` in main.js: same class IoU > 0.4 or one inside the
   other; different classes IoU > 0.6; tracker keeps the older ID when two tracks overlap > 0.5)
 - echo: switched OFF for now (`ECHO_ENABLED = false` in main.js, button hidden) — the owner wants

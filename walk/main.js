@@ -70,14 +70,15 @@ const ui = {
   intro: $('intro'), introStatus: $('intro-status'), start: $('btn-start'),
   hud: $('hud'), stats: $('stats'), toast: $('toast'),
   effect: $('btn-effect'), auto: $('btn-auto'), shutter: $('btn-shutter'), clear: $('btn-clear'),
-  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'), echo: $('btn-echo'),
+  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'), echo: $('btn-echo'), invert: $('btn-invert'),
 };
 
 const state = {
   effect: 'reveal',
   classes: { people: true, vehicles: true, animals: true, things: true },
   echo: ECHO_ENABLED ? ECHO_STEPS[0] : 0,
-  auto: true,
+  freezeMode: 'auto',         // 'auto' freezes by itself, 'tap' only on a tap, 'follow' never (boxes just follow)
+  invert: false,              // the effect goes on the objects instead of the world
   running: false,
   // camera: screen = world × z + (x, y). x, y = accumulated shift (CSS px), z = accumulated zoom
   cam: { x: 0, y: 0, z: 1 },
@@ -278,7 +279,7 @@ function freeze(track, now) {
 }
 
 function autoFreeze(now) {
-  if (!state.auto || now - state.lastAutoFreeze < AUTO_GAP) return;
+  if (state.freezeMode !== 'auto' || now - state.lastAutoFreeze < AUTO_GAP) return;
   for (const t of tracker.visible()) {
     if (t.alpha < 0.9 || t.misses > 0 || now - t.born < 700 || now - t.lastFreeze < AUTO_EVERY) continue;
     const d = t.display;
@@ -386,9 +387,14 @@ function clearCards() {
   state.cards = [];
 }
 
+// frozen cards that are shown: none in "follow" (they are kept and come back with auto / tap)
+function visibleCards() {
+  return state.freezeMode === 'follow' ? [] : state.cards;
+}
+
 // tap a box to freeze just that object
 $('stage').addEventListener('pointerdown', (e) => {
-  if (!state.running) return;
+  if (!state.running || state.freezeMode === 'follow') return;
   const x = e.clientX, y = e.clientY;
   const hits = tracker.visible()
     .map((t) => ({ t, b: toScreen(t.display) }))
@@ -456,7 +462,7 @@ function draw(now) {
   });
 
   const cards = [];
-  for (const c of state.cards) {
+  for (const c of visibleCards()) {
     const b = toScreen(c.world);
     if (b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0) continue;
     const age = now - c.born;
@@ -473,6 +479,7 @@ function draw(now) {
 
   renderer.render({
     mode: state.effect,
+    invert: state.invert,
     cover: [W / L.dw, H / L.dh, -L.ox / L.dw, -L.oy / L.dh],
     boxes,
     cards,
@@ -507,7 +514,7 @@ function drawOverlay(now, live) {
 
   // paths of the same object frozen several times (a walking person leaves a trail)
   const byId = new Map();
-  for (const c of state.cards) {
+  for (const c of visibleCards()) {
     if (!byId.has(c.id)) byId.set(c.id, []);
     byId.get(c.id).push(c);
   }
@@ -528,7 +535,7 @@ function drawOverlay(now, live) {
   octx.setLineDash([]);
 
   // frozen cards: small tag on top (not when the live box of the same object sits right there)
-  for (const c of state.cards) {
+  for (const c of visibleCards()) {
     const b = toScreen(c.world);
     if (b.x > W || b.y > H || b.x + b.w < 0 || b.y + b.h < 0) continue;
     if (live.some((t) => t.id === c.id && iou(t.display, c.world) > 0.3)) continue;
@@ -744,10 +751,27 @@ ui.effect.addEventListener('click', () => {
   state.effect = EFFECTS[(EFFECTS.indexOf(state.effect) + 1) % EFFECTS.length];
   ui.effect.textContent = state.effect;
 });
+// freeze button: auto → tap → follow → auto
+const FREEZE_MODES = ['auto', 'tap', 'follow'];
+const FREEZE_TOASTS = {
+  auto: 'Objects freeze by themselves',
+  tap: 'Tap a box to freeze it',
+  follow: 'No freezing: boxes follow the objects',
+};
+function showFreezeMode() {
+  ui.auto.textContent = state.freezeMode;
+  ui.auto.classList.toggle('on', state.freezeMode !== 'follow');
+}
+showFreezeMode();
 ui.auto.addEventListener('click', () => {
-  state.auto = !state.auto;
-  ui.auto.classList.toggle('on', state.auto);
-  toast(state.auto ? 'Auto-freeze on' : 'Auto-freeze off', 1000);
+  state.freezeMode = FREEZE_MODES[(FREEZE_MODES.indexOf(state.freezeMode) + 1) % FREEZE_MODES.length];
+  showFreezeMode();
+  toast(FREEZE_TOASTS[state.freezeMode], 1400);
+});
+ui.invert.addEventListener('click', () => {
+  state.invert = !state.invert;
+  ui.invert.classList.toggle('on', state.invert);
+  toast(state.invert ? 'The effect goes on the objects' : 'The effect goes on the world', 1400);
 });
 ui.filters.querySelectorAll('[data-cat]').forEach((btn) => {
   btn.addEventListener('click', () => {

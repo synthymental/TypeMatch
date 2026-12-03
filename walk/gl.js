@@ -22,6 +22,7 @@ uniform int u_mode;
 uniform int u_nBoxes;
 uniform vec4 u_boxes[${MAX_BOXES}];
 uniform float u_time;
+uniform int u_invert;      // 1: the effect goes on the objects, the world stays real
 out vec4 outColor;
 
 vec3 vid(vec2 p) { return texture(u_video, p * u_cover.xy + u_cover.zw).rgb; }
@@ -63,6 +64,7 @@ void main() {
   p.y = 1.0 - p.y;
   vec3 c = vid(p);
   float m = boxMask(p);
+  if (u_invert == 1) m = 1.0 - m;   // m = 1 where the picture stays real
 
   if (u_mode == 1) {            // reveal: the world is a dim grey mosaic, objects in colour
     vec2 cells = vec2(56.0, 56.0 * u_res.y / u_res.x);
@@ -128,12 +130,32 @@ uniform float u_border;
 uniform float u_alpha;
 uniform float u_flash;
 uniform float u_fade;      // echo: 0 fresh … 1 cooled down to a tinted grey
+uniform float u_band;      // > 0: "mosaic" on the card itself (mosaic + invert), band height in px
+uniform float u_time;
 in vec2 v_uv;
 out vec4 outColor;
+vec3 iris(float t) {
+  t = fract(t);
+  vec3 c = mix(vec3(1.0, 0.1, 0.3), vec3(1.0, 0.55, 0.7), smoothstep(0.0, 0.12, t));
+  c = mix(c, vec3(1.0, 0.97, 0.95), smoothstep(0.12, 0.22, t));
+  c = mix(c, vec3(0.3, 0.92, 1.0), smoothstep(0.22, 0.34, t));
+  c = mix(c, vec3(0.2, 0.3, 1.0), smoothstep(0.34, 0.48, t));
+  c = mix(c, vec3(0.15, 0.95, 0.45), smoothstep(0.48, 0.64, t));
+  c = mix(c, vec3(0.8, 1.0, 0.3), smoothstep(0.64, 0.76, t));
+  return mix(c, vec3(1.0, 0.1, 0.3), smoothstep(0.76, 1.0, t));
+}
 void main() {
   vec2 px = v_uv * u_sizePx;
   float e = min(min(px.x, px.y), min(u_sizePx.x - px.x, u_sizePx.y - px.y));
   vec3 t = texture(u_tex, v_uv).rgb;
+  if (u_band > 0.0) {         // same look as the scene's mosaic, in the card's own pixels
+    float yq = (floor(px.y / u_band) + 0.5) * u_band;
+    vec3 s = vec3(0.0);
+    for (int j = -3; j <= 3; j++) s += texture(u_tex, vec2(v_uv.x, (yq + float(j) * u_band * 0.16) / u_sizePx.y)).rgb;
+    s /= 7.0;
+    float l = dot(s, vec3(0.299, 0.587, 0.114));
+    t = mix(s, iris(v_uv.x * 1.2 + v_uv.y * 0.5 + l * 0.7 - u_time * 0.12) * (0.3 + 0.9 * l), 0.25);
+  }
   float g = dot(t, vec3(0.299, 0.587, 0.114));
   vec3 cool = mix(vec3(g), u_color * (0.3 + 0.9 * g), 0.55);
   vec3 c = mix(mix(t, cool, u_fade), vec3(1.0), u_flash);
@@ -281,7 +303,7 @@ export class Renderer {
     this.gl.deleteTexture(t);
   }
 
-  // opts: {mode, cover:[sx,sy,ox,oy], boxes:[[x0,y0,x1,y1] p-space], cards:[{tex, rect, sizePx, color, alpha, flash, fade}],
+  // opts: {mode, invert, cover:[sx,sy,ox,oy], boxes:[[x0,y0,x1,y1] p-space], cards:[{tex, rect, sizePx, color, alpha, flash, fade}],
   //        trailAmount, time, pixelRatio}
   render(opts) {
     const gl = this.gl;
@@ -311,6 +333,7 @@ export class Renderer {
     gl.uniform1i(s.u.u_nBoxes, n);
     gl.uniform4fv(s.u.u_boxes, this.boxData);
     if (s.u.u_time) gl.uniform1f(s.u.u_time, opts.time);
+    if (s.u.u_invert) gl.uniform1i(s.u.u_invert, opts.invert ? 1 : 0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
     // 2. frozen objects
@@ -321,6 +344,10 @@ export class Renderer {
       gl.useProgram(c.p);
       gl.uniform1i(c.u.u_tex, 0);
       gl.uniform1f(c.u.u_border, Math.max(1, 1.5 * opts.pixelRatio));
+      // mosaic + invert: the frozen objects get the mosaic too, with the same band as the scene
+      const cardMosaic = opts.invert && opts.mode === 'mosaic';
+      if (c.u.u_time) gl.uniform1f(c.u.u_time, opts.time);
+      if (c.u.u_band) gl.uniform1f(c.u.u_band, cardMosaic ? Math.max(6, Math.floor(h / 34)) : 0);
       for (const card of opts.cards) {
         gl.bindTexture(gl.TEXTURE_2D, card.tex);
         gl.uniform4fv(c.u.u_rect, card.rect);
