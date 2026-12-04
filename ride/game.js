@@ -12,6 +12,7 @@
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
+    tShape: '',                                  // a phrase the track is built from ('' = random)
     trackStyle: 'lines', tTrack: 'RIDE THE LINE · ',  // the road: lines / blocks / text, and its text
     roadDepth: 58, roadAngle: 38, roadOffset: 0, // blocks / text: how deep, at what angle, and how
                                                  // far the slab slides under the bike (% of depth)
@@ -88,37 +89,64 @@
     };
   }
 
-  function makeTrack(seedValue) {
-    const rnd = rng(seedValue * 7919 + 13);
+  // a phrase → a number (the same phrase always gives the same track)
+  function hashText(s) {
+    let h = 2166136261;
+    for (const ch of s.toUpperCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }   // "ride" = "RIDE"
+    return 1 + ((h >>> 0) % 1000000);
+  }
+
+  // Random track from a seed, or, with a phrase, a track spelled by it: every letter is one
+  // piece of road (its code picks which: jump, bumps, step up, cliff, slope up, slope down),
+  // a space is a flat stretch; the phrase repeats until the track is long enough. The sizes
+  // still vary, but from the phrase itself, so the same words always give the same track.
+  const KINDS = ['jump', 'bumps', 'step', 'cliff', 'up', 'down'];
+  function makeTrack(seedValue, phrase = '') {
+    const chars = [...phrase.toUpperCase()];
+    const fromText = phrase.trim().length > 0;
+    const rnd = rng((fromText ? hashText(phrase) : seedValue) * 7919 + 13);
+    let ci = 0;
     const pts = [];
     let x = -500, y = 0;
     const add = (px, py) => { pts.push({ x: px, y: py }); x = px; y = py; };
     add(-500, 0);
     add(450, 0);                                         // flat start
     while (x < TRACK_LENGTH) {
-      const r = rnd();
       const pull = Math.max(-1, Math.min(1, y / 350));   // drift back toward the start height
+      let kind;
+      if (fromText) {
+        const ch = chars[ci++ % chars.length];
+        if (!ch.trim()) { add(x + 60 + rnd() * 60, y); continue; }   // a space: flat
+        kind = KINDS[ch.codePointAt(0) % KINDS.length];
+        // do not climb or fall forever: turn a slope / cliff around far from the start height
+        if (kind === 'up' && y < -450) kind = 'down';
+        else if ((kind === 'down' || kind === 'cliff') && y > 450) kind = 'up';
+      } else {
+        const r = rnd();
+        kind = r < 0.16 ? 'jump' : r < 0.27 ? 'bumps' : r < 0.35 ? 'step' : r < 0.42 ? 'cliff'
+          : rnd() < 0.5 + pull * 0.4 ? 'up' : 'down';
+      }
       // only straight lines: every feature is a few straight segments
-      if (r < 0.16) {                                    // a straight ramp and a drop: a jump
+      if (kind === 'jump') {                                    // a straight ramp and a drop: a jump
         const len = 140 + rnd() * 100, h = Math.min(40 + rnd() * 70, len * 0.5);   // ≤ ~27°
         add(x + len, y - h);
         add(x + 22, y + h * (0.8 + 0.8 * rnd()));
         add(x + 140, y);
-      } else if (r < 0.27) {                             // small bumps
+      } else if (kind === 'bumps') {                     // small bumps
         const n = 3 + Math.floor(rnd() * 4), w = 28 + rnd() * 18, hb = 9 + rnd() * 12;
         for (let i = 0; i < n; i++) { add(x + w / 2, y - hb); add(x + w / 2, y + hb); }
-      } else if (r < 0.35) {                             // a step up
+      } else if (kind === 'step') {                      // a step up
         const h = 12 + rnd() * 18;                       // a short steep ramp, not a wall: a wheel
         add(x + h * 1.3, y - h);                         // cannot roll up a vertical step
         add(x + 110, y);
-      } else if (r < 0.42) {                             // a cliff down
+      } else if (kind === 'cliff') {                     // a cliff down
         const h = 80 + rnd() * 90;
         add(x + 60, y);
         add(x + 14, y + h);
         add(x + 160, y);
       } else {                                           // a straight slope up or down, then flat
         const len = 180 + rnd() * 300;
-        const dy = Math.min(40 + rnd() * 160, len * 0.55) * (rnd() < 0.5 + pull * 0.4 ? -1 : 1);   // ≤ ~29°
+        const dy = Math.min(40 + rnd() * 160, len * 0.55) * (kind === 'up' ? -1 : 1);   // ≤ ~29°
         add(x + len, y + dy);
         add(x + 50 + rnd() * 130, y);
       }
@@ -317,7 +345,7 @@
     engine.positionIterations = 10;
     engine.velocityIterations = 10;
     engine.constraintIterations = 6;
-    track = makeTrack(seed);
+    track = makeTrack(seed, params.tShape);
     Composite.add(engine.world, groundBodies(track.pts));
     const g = geometry(params), maxR = Math.max(wheelShape(params, params.wheelR).maxR, wheelShape(params, params.wheelF).maxR);
     bike = buildBike(120, -(g.rest + maxR) - 3);
@@ -453,7 +481,7 @@
 
   function finish() {
     finished = true;
-    const key = 'best.' + seed;
+    const key = params.tShape.trim() ? 'best.t' + hashText(params.tShape) : 'best.' + seed;
     const best = store.get(key, null);
     const isBest = best == null || runTime < best;
     if (isBest) store.set(key, runTime);
@@ -659,6 +687,59 @@
     ctx.restore();
   }
 
+  // start / finish: a chequered strip lying on the road at x (3 squares wide, as many deep as the
+  // road), and the word painted on the road next to it like the road text: the letters fill the
+  // road's depth and are stretched along it. after = the word comes after the strip (START),
+  // otherwise before it (FINISH, read while riding up to it). Lines have no road surface: there
+  // the strip lies back from the line at the default angle, 90 deep.
+  function drawFlag(x, label, col, Z, after) {
+    updateDepth();
+    const lines = params.trackStyle === 'lines';
+    const a = ((lines ? DEFAULTS.roadAngle : params.roadAngle) * Math.PI) / 180;
+    const len = lines ? 90 : DEPTH_LEN;
+    const D = { x: Math.cos(a) * len, y: -Math.sin(a) * len };
+    const k = lines ? 0 : params.roadOffset / 100;
+    const P = { x: x - D.x * k, y: groundY(x) - D.y * k };
+    const at = (u, t) => ({ x: P.x + u + D.x * t, y: P.y + D.y * t });
+    const quad = (u0, u1, t0, t1) => {
+      const p = at(u0, t0), q = at(u1, t0), r = at(u1, t1), s = at(u0, t1);
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineTo(r.x, r.y); ctx.lineTo(s.x, s.y); ctx.closePath();
+    };
+    const rows = Math.max(3, Math.min(40, Math.round(len / 12))), cell = Math.max(6, len / rows), w = cell * 3;
+    // the word: as tall as the road is deep (like the road text), stretched 1.4× along the road
+    ctx.font = fontCSS(800, len * 1.15);
+    const stretch = 1.4, tw = ctx.measureText(label).width * stretch, gap = cell;
+    const u0 = after ? w + gap : -gap - tw;
+    if (params.trackStyle === 'text') {            // clear the road text under the strip and the word
+      quad(Math.min(0, u0) - gap / 2, Math.max(w, u0 + tw) + gap / 2, 0, 1);
+      ctx.fillStyle = col.bg;
+      ctx.fill();
+    }
+    quad(0, w, 0, 1);
+    ctx.fillStyle = col.bg;
+    ctx.fill();
+    ctx.fillStyle = col.road;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < 3; c++) {
+        if ((r + c) % 2) continue;
+        quad(c * cell, (c + 1) * cell, r / rows, (r + 1) / rows);
+        ctx.fill();
+      }
+    }
+    quad(0, w, 0, 1);
+    ctx.strokeStyle = col.road;
+    ctx.lineWidth = 2 / Z;
+    ctx.stroke();
+    ctx.save();
+    const o = at(u0, 0);
+    ctx.transform(stretch, 0, -D.x / len, -D.y / len, o.x, o.y);
+    ctx.fillText(label, 0, -len * 0.08);
+    ctx.restore();
+  }
+
+  // just in front of the front wheel at the start, so it is seen from the first frame
+  const START_FLAG = () => 120 + params.base / 2 + params.wheelF + 30;
+
   function colors() {
     const c = custom || THEMES[theme];
     return { ...c, fg: c.road, bar: hexA(c.road, 0.3) };
@@ -680,19 +761,9 @@
     ctx.translate(-camX, -camY);
     drawTrack(camX - vx / Z - 60, camX + (W - vx) / Z + 60, Z, colors());
 
-    // start and finish
-    ctx.fillStyle = fg;
-    ctx.setLineDash([6 / Z, 6 / Z]);
-    for (const [x, label] of [[60, 'START'], [track.finishX, 'FINISH']]) {
-      const y = groundY(x);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x, y - 150);
-      ctx.stroke();
-      ctx.font = fontCSS(700, 16);
-      ctx.fillText(label, x + 6, y - 140);
-    }
-    ctx.setLineDash([]);
+    // start and finish: a chequered strip across the road, its name stretched along it
+    drawFlag(START_FLAG(), 'START', colors(), Z, true);
+    drawFlag(track.finishX, 'FINISH', colors(), Z, false);
 
     drawBike(colors());
     ctx.restore();
@@ -791,6 +862,7 @@
 
   function newTrack() {
     seed = 1 + Math.floor(Math.random() * 1e6);
+    if (params.tShape) { params.tShape = ''; store.set('bike', params); syncUI(); }   // back to random tracks
     startRun();
   }
   document.getElementById('btn-restart').addEventListener('click', () => startRun());
@@ -851,7 +923,7 @@
   const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head',
     roadDepth: 'p-depth', roadAngle: 'p-angle', roadOffset: 'p-offset' };
   const LOOK_ONLY = ['roadDepth', 'roadAngle', 'roadOffset'];   // change the picture, not the bike: no restart
-  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track' };
+  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track', tShape: 't-shape' };
   function syncUI() {
     for (const [k, id] of Object.entries(SLIDERS)) {
       const el = document.getElementById(id);
@@ -886,7 +958,7 @@
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = e.target.value;
       store.set('bike', params);
-      if (k === 'tWheel') startRun();   // a new letter = a new wheel shape
+      if (k === 'tWheel' || k === 'tShape') startRun();   // a new wheel shape / a new track
     });
   }
   function setPanel(open) {
@@ -949,6 +1021,7 @@
   window.__ride = {
     get bike() { return bike; }, get engine() { return engine; }, get track() { return track; }, input, step, tune: TUNE,
     get state() { return { crashed, finished, started, runTime, seed, riderLean }; },
+    makeTrack,
     letterHull,
   };
 

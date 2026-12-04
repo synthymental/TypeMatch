@@ -83,6 +83,9 @@ depth (slides the slab toward the viewer so the bike rides inside it) = `params.
 `roadAngle` / `roadOffset`, default 58 / 38° / 0, look only, no restart); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
 slanted with its slab and cut at the corners (`roadText()`: clip to the slab, affine transform).
 Physics stays on the front line in every look.
+Start / finish (`drawFlag()`): a chequered strip lying on the road (3 squares wide, as deep as the road; in
+Lines 90 deep at the default angle), the word painted on the road beside it like the road text,
+stretched 1.4× (START after its strip, just in front of the front wheel; FINISH before its strip).
 Letters are blackletter by default: `FONTS` = UnifrakturMaguntia (default) and Inter = "grotesk"
 (Grenze Gotisch and Pirata One were tried and dropped), chosen under "letters" (`params.font`).
 Colour test (in the panel under "Advanced"): rider, bike, wheels, road, background
@@ -94,9 +97,14 @@ view, `S = W / 440`; landscape `min(W / 900, H / 530)`, then × the zoom slider 
 60–160 %, saved as `ride.zoom`); no "turn the phone" hint any more.
 Camera: `camX = bike x + look` (only the look-ahead and the height are smoothed, the height is
 clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave the frame.
-- tracks: `makeTrack(seed)`, STRAIGHT LINES ONLY (owner's wish): straight ramp + drop, zigzag
+- tracks: `makeTrack(seed, phrase)`, STRAIGHT LINES ONLY (owner's wish): straight ramp + drop, zigzag
   bumps, short step-up ramps, cliffs, straight slopes up / down then flat; slopes ≤ ~29°. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
+  "Track from a phrase" (`params.tShape`, top of the "track" block): every letter is one piece of
+  road (code point % 6 → jump, bumps, step, cliff, up, down; a space = flat), repeated to the end;
+  sizes come from `rng(hashText(phrase))` (FNV-1a, case ignored), so the same phrase = the same
+  track. Slopes / cliffs turn around beyond ±450 px. Best time per phrase (`best.t<hash>`); "new
+  track" clears the phrase. Bot check: 8 phrases finished, gas alone crashes on all.
 - wheels: one letter (drawn as big as the wheel) or a word up to 12 letters (`paintWheel()`: the
   letters around the rim, tops outward). The collision shape is the convex hull of what
   paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a
