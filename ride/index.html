@@ -126,7 +126,7 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <script src="../assets/ui.js" defer></script>
-    <script src="game.js?v=12" defer></script>
+    <script src="game.js?v=13" defer></script>
 </head>
 <body>
     <canvas id="game"></canvas>
@@ -197,18 +197,17 @@
         </div>
         <div class="controls-block">
             <h3>track</h3>
-            <div class="control-group"><label for="t-shape">Track from a phrase</label><input class="text-input" id="t-shape" maxlength="60" spellcheck="false" placeholder="empty = a random track"></div>
+            <div class="control-group" id="track-text-row"><label for="t-track">Text along the road</label><input class="text-input" id="t-track" maxlength="80" spellcheck="false" placeholder="empty = a random track"><span class="hint">the text also shapes the track: every letter is a piece of road</span></div>
             <div class="segmented" id="track-style">
-                <button data-value="lines">Lines</button>
-                <button data-value="blocks">Blocks</button>
                 <button data-value="text">Text</button>
+                <button data-value="blocks">Blocks</button>
+                <button data-value="lines">Lines</button>
             </div>
             <div id="track-shape" style="display: flex; flex-direction: column; gap: 6px">
                 <div class="control-group"><label for="p-depth">Depth <span id="p-depth-v"></span></label><input type="range" id="p-depth" min="8" max="1200" step="2"></div>
                 <div class="control-group"><label for="p-angle">Angle <span id="p-angle-v"></span></label><input type="range" id="p-angle" min="5" max="175" step="1"></div>
                 <div class="control-group"><label for="p-offset">Offset <span id="p-offset-v"></span></label><input type="range" id="p-offset" min="0" max="100" step="1"></div>
             </div>
-            <div class="control-group" id="track-text-row"><label for="t-track">Text along the road</label><input class="text-input" id="t-track" maxlength="80" spellcheck="false"></div>
         </div>
         <details class="controls-block advanced"><summary>Advanced</summary><div class="advanced-body">
             <h3>colours</h3>

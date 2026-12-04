@@ -12,8 +12,10 @@
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
-    tShape: '',                                  // a phrase the track is built from ('' = random)
-    trackStyle: 'lines', tTrack: 'RIDE THE LINE · ',  // the road: lines / blocks / text, and its text
+    // the road: text / blocks / lines, and its text. The text is also the track's seed: every letter
+    // is a piece of road, so the same text = the same track ('' = a random track)
+    trackStyle: 'text', tTrack: 'RIDE THE LINE · ',
+    v: 2,                                        // settings version (see the migration below)
     roadDepth: 58, roadAngle: 38, roadOffset: 0, // blocks / text: how deep, at what angle, and how
                                                  // far the slab slides under the bike (% of depth)
   };
@@ -43,6 +45,13 @@
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (!FONTS[params.font]) params.font = DEFAULTS.font;   // fonts that were dropped
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
+  if ((store.get('bike', {}).v || 1) < 2) {      // v2: the road text shapes the track, text is the default look
+    if (params.tShape && params.tShape.trim()) params.tTrack = params.tShape;
+    params.trackStyle = 'text';
+    params.v = 2;                                // (also in DEFAULTS, so "Defaults" keeps it)
+    store.set('bike', params);
+  }
+  delete params.tShape;                          // the separate phrase field (it is the road text now)
   // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black,
   // pink on blue and grey on black with a red road (the last two picked by the owner in the colour test)
   const mono = (bg, fg) => ({ bg, road: fg, rider: fg, bike: fg, wheels: fg });
@@ -345,7 +354,7 @@
     engine.positionIterations = 10;
     engine.velocityIterations = 10;
     engine.constraintIterations = 6;
-    track = makeTrack(seed, params.tShape);
+    track = makeTrack(seed, params.tTrack);
     Composite.add(engine.world, groundBodies(track.pts));
     const g = geometry(params), maxR = Math.max(wheelShape(params, params.wheelR).maxR, wheelShape(params, params.wheelF).maxR);
     bike = buildBike(120, -(g.rest + maxR) - 3);
@@ -481,7 +490,7 @@
 
   function finish() {
     finished = true;
-    const key = params.tShape.trim() ? 'best.t' + hashText(params.tShape) : 'best.' + seed;
+    const key = params.tTrack.trim() ? 'best.t' + hashText(params.tTrack) : 'best.' + seed;
     const best = store.get(key, null);
     const isBest = best == null || runTime < best;
     if (isBest) store.set(key, runTime);
@@ -860,9 +869,18 @@
     if (act === 'track') newTrack();
   });
 
+  // "new track" = a new road text (the text is the seed): two or three random words
+  const WORDS = ['RIDE', 'LINE', 'ROAD', 'FAST', 'SLOW', 'NIGHT', 'STONE', 'WIND', 'FIRE', 'GHOST', 'METAL',
+    'NOISE', 'LETTER', 'SIGNAL', 'HEAVY', 'WILD', 'ECHO', 'DUST', 'NEON', 'IRON', 'STORM', 'GLASS', 'SMOKE',
+    'BLACK', 'WHITE', 'GOLD', 'RUST', 'HOLLOW', 'MOON', 'SALT', 'RIVER', 'CROWN', 'ZERO', 'VELVET', 'THUNDER'];
   function newTrack() {
-    seed = 1 + Math.floor(Math.random() * 1e6);
-    if (params.tShape) { params.tShape = ''; store.set('bike', params); syncUI(); }   // back to random tracks
+    const pick = () => WORDS[Math.floor(Math.random() * WORDS.length)];
+    const n = Math.random() < 0.5 ? 2 : 3, words = [];
+    while (words.length < n) { const w = pick(); if (!words.includes(w)) words.push(w); }
+    params.tTrack = words.join(' ') + ' · ';
+    seed = 1 + Math.floor(Math.random() * 1e6);  // used only if the text is empty
+    store.set('bike', params);
+    syncUI();
     startRun();
   }
   document.getElementById('btn-restart').addEventListener('click', () => startRun());
@@ -923,7 +941,7 @@
   const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head',
     roadDepth: 'p-depth', roadAngle: 'p-angle', roadOffset: 'p-offset' };
   const LOOK_ONLY = ['roadDepth', 'roadAngle', 'roadOffset'];   // change the picture, not the bike: no restart
-  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track', tShape: 't-shape' };
+  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track' };
   function syncUI() {
     for (const [k, id] of Object.entries(SLIDERS)) {
       const el = document.getElementById(id);
@@ -934,7 +952,6 @@
     for (const [k, id] of Object.entries(TEXTS)) document.getElementById(id).value = params[k];
     document.getElementById('p-font').value = params.font;
     document.querySelectorAll('#track-style button').forEach((b) => b.classList.toggle('active', b.dataset.value === params.trackStyle));
-    document.getElementById('track-text-row').classList.toggle('hidden', params.trackStyle !== 'text');
     document.getElementById('track-shape').classList.toggle('hidden', params.trackStyle === 'lines');
   }
   for (const [k, id] of Object.entries(SLIDERS)) {
@@ -958,7 +975,7 @@
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = e.target.value;
       store.set('bike', params);
-      if (k === 'tWheel' || k === 'tShape') startRun();   // a new wheel shape / a new track
+      if (k === 'tWheel' || k === 'tTrack') startRun();   // a new wheel shape / a new track
     });
   }
   function setPanel(open) {

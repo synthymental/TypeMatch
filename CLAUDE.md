@@ -76,7 +76,8 @@ one glyph, frame / rider = words along the bones), ◐ cycles `THEMES` (bg, road
 (#8e8e8e on #2e2e2e, after a book-title picture the owner liked), white + black, pink on blue
 (#ffbde3 / road #ecafd2 on #2b00ff) and greys on black with a red road (#ff0000) — the last two
 the owner made in the colour test.
-Road looks (`params.trackStyle`, "track" block in the panel): lines; blocks = every straight piece
+Road looks (`params.trackStyle`, "track" block in the panel, owner's order): text (the default), blocks,
+lines; blocks = every straight piece
 as a slab seen at an angle (the line + the line pushed back by `DEPTH`, like the owner's sketch;
 "Depth" 8–1200 world px (up to about the whole screen), "Angle" 5–175°, "Offset" 0–100 % of the
 depth (slides the slab toward the viewer so the bike rides inside it) = `params.roadDepth` /
@@ -100,11 +101,13 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
 - tracks: `makeTrack(seed, phrase)`, STRAIGHT LINES ONLY (owner's wish): straight ramp + drop, zigzag
   bumps, short step-up ramps, cliffs, straight slopes up / down then flat; slopes ≤ ~29°. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
-  "Track from a phrase" (`params.tShape`, top of the "track" block): every letter is one piece of
+  THE ROAD TEXT IS THE SEED (owner's wish; `params.tTrack`, top of the "track" block, used in every
+  look; '' = a random track from `seed`): every letter is one piece of
   road (code point % 6 → jump, bumps, step, cliff, up, down; a space = flat), repeated to the end;
   sizes come from `rng(hashText(phrase))` (FNV-1a, case ignored), so the same phrase = the same
   track. Slopes / cliffs turn around beyond ±450 px. Best time per phrase (`best.t<hash>`); "new
-  track" clears the phrase. Bot check: 8 phrases finished, gas alone crashes on all.
+  track" puts in 2–3 random `WORDS` + " · ". Settings `v: 2` (migration: old saves switch to text;
+  the short-lived `tShape` field went into the road text). Bot check: 8 phrases finished, gas alone crashes on all.
 - wheels: one letter (drawn as big as the wheel) or a word up to 12 letters (`paintWheel()`: the
   letters around the rim, tops outward). The collision shape is the convex hull of what
   paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a
