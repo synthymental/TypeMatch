@@ -75,7 +75,8 @@ An original game in the trial-bike genre (don't copy any existing game's name, l
 one glyph, frame / rider = words along the bones), black bg + white line or the inverse (◐).
 Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
 once showed the new page with the old script). Portrait phones are the main way to play (closer
-view, `S = W / 380`; landscape `min(W / 780, H / 460)`); no "turn the phone" hint any more.
+view, `S = W / 440`; landscape `min(W / 900, H / 530)`, then × the zoom slider in the top bar,
+60–160 %, saved as `ride.zoom`); no "turn the phone" hint any more.
 Camera: `camX = bike x + look` (only the look-ahead and the height are smoothed, the height is
 clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave the frame.
 - tracks: `makeTrack(seed)`, random features (jump + drop, bumps, short step-up ramps, cliffs, hills),

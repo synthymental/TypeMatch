@@ -33,6 +33,7 @@
   const canvas = document.getElementById('game');
   const mainCtx = canvas.getContext('2d');
   let ctx = mainCtx;                             // the drawing code below draws into ctx (main or preview)
+  let zoom = Math.max(60, Math.min(160, Number(store.get('zoom', 100)) || 100));
   let W = 0, H = 0, dpr = 1, S = 1;              // CSS size, pixel ratio, world → screen scale
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -40,9 +41,10 @@
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    // landscape: ~1150 px of track across; portrait phones (the main way to play): ~380 px
-    S = H > W ? W / 380 : Math.min(W / 780, H / 460);
-    S = Math.max(0.35, S);
+    // landscape: ~1300 px of track across; portrait phones (the main way to play): ~440 px;
+    // then the zoom slider (60–160 %, bigger = closer)
+    S = H > W ? W / 440 : Math.min(W / 900, H / 530);
+    S = Math.max(0.3, S) * (zoom / 100);
   }
   window.addEventListener('resize', resize);
   resize();
@@ -657,6 +659,12 @@
   }
 
   // ---------------------------------------------------------------- UI
+  // zoom slider in the top bar
+  const zoomEl = document.getElementById('zoom');
+  zoomEl.value = zoom;
+  if (window.smUpdateSlider) window.smUpdateSlider(zoomEl);
+  zoomEl.addEventListener('input', () => { zoom = Number(zoomEl.value); store.set('zoom', zoom); resize(); });
+  zoomEl.addEventListener('change', () => zoomEl.blur());   // the arrow keys go back to the bike
   const message = document.getElementById('message');
   function showMessage(html) { message.innerHTML = html; message.classList.remove('hidden'); }
   function hideMessage() { message.classList.add('hidden'); }

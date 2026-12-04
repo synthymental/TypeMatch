@@ -49,6 +49,14 @@
         .hud-top > * { pointer-events: auto; }
         .hud-group { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
         .clock { font: 600 15px ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 84px; }
+        /* a small zoom slider in a pill: − far … + close */
+        .zoom { gap: 8px; padding: 0 12px; cursor: default; }
+        .zoom span { color: #aaa; font-weight: 600; }
+        .zoom input[type="range"] { width: 84px; height: 14px; margin: 0; }
+        .zoom input[type="range"]::-webkit-slider-thumb { width: 14px; height: 14px; }
+        .zoom input[type="range"]::-webkit-slider-runnable-track { height: 14px; }
+        .zoom input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; }
+        .zoom input[type="range"]::-moz-range-track { height: 14px; }
 
         /* the message in the middle: crashed / finished */
         .message {
@@ -111,7 +119,7 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <script src="../assets/ui.js" defer></script>
-    <script src="game.js?v=4" defer></script>
+    <script src="game.js?v=5" defer></script>
 </head>
 <body>
     <canvas id="game"></canvas>
@@ -120,6 +128,7 @@
         <div class="hud-group" style="justify-content: flex-start">
             <a class="pill" href="https://synthymental.com/">← Back</a>
             <span class="pill clock" id="clock">0:00.0</span>
+            <label class="pill zoom" title="Zoom"><span aria-hidden="true">−</span><input type="range" id="zoom" min="60" max="160" step="5" aria-label="Zoom"><span aria-hidden="true">+</span></label>
         </div>
         <div class="hud-group">
             <button class="pill" id="btn-restart" title="Restart (R)">↺</button>
