@@ -11,13 +11,14 @@
     wheelF: 24, wheelR: 24, base: 100, susp: 14, // front / rear wheel radius, wheelbase, suspension
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
-    font: 'grenze',                              // a key of FONTS
+    font: 'fraktur',                             // a key of FONTS
   };
   const STEP = 1000 / 60;                        // physics step, ms
   const TRACK_LENGTH = 7000;
   // physics knobs (tuned on synthetic runs; window.__ride.tune to play with them)
-  // wheelie 0.0045: gas alone flips the bike back on every test track, gas + leaning finishes them
-  const TUNE = { wheelie: 0.0045, engine: 0.0011, lean: 0.0025, leanSpin: 0.006 };
+  // wheelie 0.0075 (straight-line tracks): gas alone flips the bike back on 8 / 8 test tracks,
+  // gas + leaning finishes them all
+  const TUNE = { wheelie: 0.0075, engine: 0.0011, lean: 0.0025, leanSpin: 0.006 };
   const LETTER = 10;                             // letter size along the frame and the limbs, px
 
   const store = {
@@ -28,16 +29,15 @@
   // the letters' typeface: blackletter by default (free Google Fonts), Inter = the grotesk.
   // fixed = the font has one weight only (use it instead of the bold/semibold asked for)
   const FONTS = {
-    grenze: { family: '"Grenze Gotisch", serif', fixed: 0 },
     fraktur: { family: 'UnifrakturMaguntia, serif', fixed: 400 },
-    pirata: { family: '"Pirata One", serif', fixed: 400 },
     grotesk: { family: 'Inter, Arial, sans-serif', fixed: 0 },
   };
   function fontCSS(weight, size) {
-    const f = FONTS[params.font] || FONTS.grenze;
+    const f = FONTS[params.font] || FONTS.fraktur;
     return `${f.fixed || weight} ${size}px ${f.family}`;
   }
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
+  if (!FONTS[params.font]) params.font = DEFAULTS.font;   // fonts that were dropped
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
   // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black
   const THEMES = {
@@ -47,6 +47,8 @@
   };
   let theme = store.get('theme', 'dark');
   if (!THEMES[theme]) theme = 'dark';
+  // colours picked by hand in the panel (a test for now): rider, bike, wheels, road, bg; null = theme
+  let custom = store.get('colors', null);
   let seed = 1;                                  // the first track is always the same one
 
   // ---------------------------------------------------------------- canvas
@@ -89,11 +91,10 @@
     while (x < TRACK_LENGTH) {
       const r = rnd();
       const pull = Math.max(-1, Math.min(1, y / 350));   // drift back toward the start height
-      if (r < 0.16) {                                    // a ramp and a drop: a jump
-        // the lip of the ramp is its steepest point (1.7·h/len): keep it climbable (≤ ~37°)
-        const len = 160 + rnd() * 120, h = Math.min(60 + rnd() * 80, len * 0.45);
-        const x0 = x, y0 = y;
-        for (let i = 1; i <= 6; i++) add(x0 + (len * i) / 6, y0 - h * Math.pow(i / 6, 1.7));
+      // only straight lines: every feature is a few straight segments
+      if (r < 0.16) {                                    // a straight ramp and a drop: a jump
+        const len = 140 + rnd() * 100, h = Math.min(40 + rnd() * 70, len * 0.5);   // ≤ ~27°
+        add(x + len, y - h);
         add(x + 22, y + h * (0.8 + 0.8 * rnd()));
         add(x + 140, y);
       } else if (r < 0.27) {                             // small bumps
@@ -108,15 +109,11 @@
         add(x + 60, y);
         add(x + 14, y + h);
         add(x + 160, y);
-      } else {                                           // a rolling hill
-        const len = 260 + rnd() * 380;
-        // steepest point of the hill = amp·π / (2·len); keep it under ~35° so it can be climbed
-        const amp = Math.min(50 + rnd() * 170, len * 0.42) * (rnd() < 0.5 + pull * 0.4 ? -1 : 1);
-        const x0 = x, y0 = y, steps = Math.ceil(len / 36);
-        for (let i = 1; i <= steps; i++) {
-          const t = i / steps;
-          add(x0 + len * t, y0 + (amp * (1 - Math.cos(Math.PI * t))) / 2);
-        }
+      } else {                                           // a straight slope up or down, then flat
+        const len = 180 + rnd() * 300;
+        const dy = Math.min(40 + rnd() * 160, len * 0.55) * (rnd() < 0.5 + pull * 0.4 ? -1 : 1);   // ≤ ~29°
+        add(x + len, y + dy);
+        add(x + 50 + rnd() * 130, y);
       }
     }
     add(x + 120, y);
@@ -514,7 +511,7 @@
     return { joint: { x: (a.x + b.x) / 2 - (dy / d) * h * bend, y: (a.y + b.y) / 2 + (dx / d) * h * bend }, end: b };
   }
 
-  function drawBike(fg) {
+  function drawBike(col) {
     const { chassis, frame, rear, front, g } = bike;
     const ang = chassis.angle, c = Math.cos(ang), s = Math.sin(ang);
     const toW = (pt) => ({ x: frame.position.x + pt.x * c - pt.y * s, y: frame.position.y + pt.x * s + pt.y * c });
@@ -531,8 +528,8 @@
     };
 
     // frame: swingarm, top, fork, bar — letters of the "bike" text, bold and a little dimmer
-    ctx.fillStyle = fg;
-    ctx.globalAlpha = 0.78;
+    ctx.fillStyle = col.bike;
+    ctx.globalAlpha = custom ? 1 : 0.78;
     const fc = { i: 0 };
     const frameText = params.tFrame || ' ';
     bone(P.pivot, toRim(P.pivot, rear), frameText, fc, LETTER, 800);
@@ -542,6 +539,7 @@
     ctx.globalAlpha = 1;
 
     // wheels: the letter is the wheel's real outline and turns around the axle; "+" marks the axle
+    ctx.fillStyle = col.wheels;
     for (const w of [rear, front]) {
       const wc = Math.cos(w.angle), ws = Math.sin(w.angle), o = w.shape.ink, r = w.shape.r;
       paintWheel(params.tWheel || 'O', w.position.x + o.x * wc - o.y * ws, w.position.y + o.x * ws + o.y * wc, r * 2, w.angle);
@@ -549,6 +547,7 @@
     }
 
     // rider: legs to the peg, body, arms to the bar, head — letters of the "rider" text
+    ctx.fillStyle = col.rider;
     const rc = { i: 0 };
     const riderText = params.tRider || ' ';
     const leg = limb(P.hip, P.peg, params.legs, -1);   // knee forward
@@ -578,7 +577,13 @@
   }
 
   function colors() {
-    return THEMES[theme];
+    const t = THEMES[theme];
+    if (!custom) return { ...t, road: t.fg, rider: t.fg, bike: t.fg, wheels: t.fg };
+    return { ...custom, fg: custom.road, bar: hexA(custom.road, 0.3) };
+  }
+  function hexA(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
 
   function render() {
@@ -607,7 +612,7 @@
     }
     ctx.setLineDash([]);
 
-    drawBike(fg);
+    drawBike(colors());
     ctx.restore();
 
     // progress bar along the bottom edge
@@ -638,7 +643,7 @@
     ctx.scale(Z, Z);
     ctx.translate(-cx, -cy);
     drawTrack(cx - r.width / (2 * Z) - 20, cx + r.width / (2 * Z) + 20, Z, fg);
-    drawBike(fg);
+    drawBike(colors());
     ctx.restore();
     ctx = mainCtx;
   }
@@ -709,16 +714,53 @@
   document.getElementById('btn-restart').addEventListener('click', () => startRun());
   document.getElementById('btn-track').addEventListener('click', newTrack);
 
+  // the page follows the canvas colours: background, touch buttons and the preview window
   function applyTheme() {
-    document.body.style.background = THEMES[theme].bg;
-    document.body.classList.toggle('light', theme === 'light');
-    document.body.classList.toggle('grey', theme === 'grey');
+    const c = colors();
+    document.body.style.background = c.bg;
+    document.body.style.setProperty('--ride-fg', c.road);
+    document.body.style.setProperty('--ride-bg', c.bg);
+    syncColors();
   }
+  // ◐ goes to the next theme and drops the hand-picked colours
   document.getElementById('btn-theme').addEventListener('click', () => {
     const names = Object.keys(THEMES);
     theme = names[(names.indexOf(theme) + 1) % names.length];
     store.set('theme', theme);
+    custom = null;
+    store.set('colors', null);
     applyTheme();
+  });
+
+  // colour test: five pickers in the panel, the preview shows them at once
+  const COLOR_KEYS = ['rider', 'bike', 'wheels', 'road', 'bg'];
+  const toHex = (css) => {           // '#fff' → '#ffffff' (the colour input wants six digits)
+    if (/^#[0-9a-f]{3}$/i.test(css)) return '#' + [...css.slice(1)].map((h) => h + h).join('');
+    return css;
+  };
+  function syncColors() {
+    const c = colors();
+    for (const k of COLOR_KEYS) {
+      const el = document.getElementById('c-' + k);
+      if (el) el.value = toHex(c[k]);
+      const v = document.getElementById('c-' + k + '-v');
+      if (v) v.textContent = toHex(c[k]);
+    }
+  }
+  for (const k of COLOR_KEYS) {
+    document.getElementById('c-' + k).addEventListener('input', (e) => {
+      if (!custom) { const c = colors(); custom = {}; for (const key of COLOR_KEYS) custom[key] = toHex(c[key]); }
+      custom[k] = e.target.value;
+      store.set('colors', custom);
+      applyTheme();
+    });
+  }
+  document.getElementById('c-reset').addEventListener('click', () => { custom = null; store.set('colors', null); applyTheme(); });
+  document.getElementById('c-copy').addEventListener('click', (e) => {
+    const c = colors(), text = COLOR_KEYS.map((k) => `${k} ${toHex(c[k])}`).join(', ');
+    const done = () => { e.target.textContent = 'Copied'; setTimeout(() => { e.target.textContent = 'Copy'; }, 1200); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('Colours', text));
+    else prompt('Colours', text);
   });
   applyTheme();
 
@@ -802,7 +844,7 @@
   loadFont();
   const fontEl = document.getElementById('p-font');
   fontEl.addEventListener('change', () => {
-    params.font = FONTS[fontEl.value] ? fontEl.value : 'grenze';
+    params.font = FONTS[fontEl.value] ? fontEl.value : DEFAULTS.font;
     store.set('bike', params);
     startRun();                         // new letters = new wheel shapes
     loadFont();

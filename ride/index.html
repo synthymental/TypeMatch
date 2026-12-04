@@ -24,7 +24,7 @@
     <link rel="icon" href="../favicon.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Grenze+Gotisch:wght@400..900&family=UnifrakturMaguntia&family=Pirata+One&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/ui.css">
     <style>
         :root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
@@ -81,10 +81,8 @@
         .tbtn .ico { font-size: 34px; line-height: 1; }
         .tbtn.down { opacity: 1; transform: scale(1.15); }
         .tbtn.gas { width: 86px; height: 86px; font-size: 20px; }
-        .tbtn { text-shadow: 0 0 8px #000, 0 0 3px #000; }   /* readable over the track line */
-        body.light .tbtn { color: #000; text-shadow: 0 0 8px #fff, 0 0 3px #fff; }
-        body.grey .tbtn { color: #8e8e8e; text-shadow: 0 0 8px #2e2e2e, 0 0 3px #2e2e2e; opacity: 0.8; }
-        body.grey .tbtn.down { color: #bbb; opacity: 1; }
+        /* the colours of the road and the background (set by game.js), readable over the track line */
+        .tbtn { color: var(--ride-fg, #fff); text-shadow: 0 0 8px var(--ride-bg, #000), 0 0 3px var(--ride-bg, #000); }
         .keys-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4;
             font: 500 12px Inter, sans-serif; color: #888; pointer-events: none; white-space: nowrap; }
 
@@ -105,8 +103,14 @@
         .preview-card { padding: 0; cursor: pointer; font: inherit; color: inherit; text-align: left; }
         .preview-card canvas { width: 100%; height: 100%; display: block; }
         .preview-hint { position: absolute; right: 12px; bottom: 10px; font: 600 12px Inter, sans-serif; color: #888; pointer-events: none; }
-        body.light .preview-card { background: #fff; border-color: #ccc; }
-        body.grey .preview-card { background: #2e2e2e; border-color: #444; }
+        .preview-card { background: var(--ride-bg, #000); }
+        /* colour test block */
+        .colors-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+        .colors-grid label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #aaa; }
+        .colors-grid input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid #444; border-radius: 8px; background: none; cursor: pointer; flex: none; }
+        .colors-grid input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
+        .colors-grid input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
+        .colors-grid .hex { font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: #777; }
         /* portrait phones: the panel covers the screen below the buttons (its top is set in game.js) */
         @media (orientation: portrait) and (max-width: 699px) {
             .panel { left: 10px; right: 10px; bottom: calc(var(--safe-b) + 10px); width: auto; max-width: none; }
@@ -122,7 +126,7 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <script src="../assets/ui.js" defer></script>
-    <script src="game.js?v=7" defer></script>
+    <script src="game.js?v=8" defer></script>
 </head>
 <body>
     <canvas id="game"></canvas>
@@ -175,9 +179,7 @@
             <h3>letters</h3>
             <div class="control-group"><label for="p-font">Font</label>
                 <select class="select" id="p-font">
-                    <option value="grenze">Grenze Gotisch</option>
                     <option value="fraktur">UnifrakturMaguntia</option>
-                    <option value="pirata">Pirata One</option>
                     <option value="grotesk">Inter (grotesk)</option>
                 </select>
             </div>
@@ -192,6 +194,21 @@
                 <button id="btn-close" class="primary">Ride</button>
             </div>
             <p class="hint">Bigger wheels roll over holes but flip easier; a tall rider hits the ground sooner.</p>
+        </div>
+        <div class="controls-block">
+            <h3>colours (test)</h3>
+            <div class="colors-grid">
+                <label><input type="color" id="c-rider"><span>rider<br><span class="hex" id="c-rider-v"></span></span></label>
+                <label><input type="color" id="c-bike"><span>bike<br><span class="hex" id="c-bike-v"></span></span></label>
+                <label><input type="color" id="c-wheels"><span>wheels<br><span class="hex" id="c-wheels-v"></span></span></label>
+                <label><input type="color" id="c-road"><span>road<br><span class="hex" id="c-road-v"></span></span></label>
+                <label><input type="color" id="c-bg"><span>background<br><span class="hex" id="c-bg-v"></span></span></label>
+            </div>
+            <div class="button-row">
+                <button id="c-reset">Reset</button>
+                <button id="c-copy">Copy</button>
+            </div>
+            <p class="hint">Reset or ◐ go back to the theme colours. Copy puts the five colours in the clipboard.</p>
         </div>
     </aside>
 </body>
