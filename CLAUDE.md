@@ -68,6 +68,25 @@ Settled behaviour (asked for by the owner):
 
 Measured on the owner's iPhone: GPU, ~18 detections/s at ~48 ms, 60 fps drawing.
 
+## ride (`ride/`) — motorbike trial made of letters
+
+An original game in the trial-bike genre (don't copy any existing game's name, levels or look).
+`game.js` + matter.js 0.19.0; the bike and the rider are drawn as letters on a canvas (wheels =
+one glyph, frame / rider = words along the bones), black bg + white line or the inverse (◐).
+- tracks: `makeTrack(seed)`, random features (jump + drop, bumps, short step-up ramps, cliffs, hills),
+  steepness capped so they stay climbable. Ground = quads extruded straight DOWN (extruding along
+  the normal made invisible walls at steep drops). Best time per seed in localStorage.
+- bike: chassis (frame + head circle) on two springs per wheel; crash = head touches the ground.
+  Gas spins the rear wheel and pushes along the frame only while it touches the ground; gas also
+  lifts the front (`TUNE.wheelie`): gas alone flips the bike back, you have to lean forward.
+  Lean = a force pair on the wheels (weight shift) + a little spin in the air.
+  Knobs in `TUNE` (wheelie 0.0045, engine 0.0011, lean 0.0025, leanSpin 0.006).
+- "bike" panel: wheel size, length, suspension, arms, legs, body, head, and the letters; saved
+  to localStorage, changing anything restarts the run.
+- keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse pointers.
+- `window.__ride = {bike, engine, track, input, step, tune, state}`: call `step()` in a loop to
+  test physics without rAF (the hidden browser pane throttles rAF).
+
 ## Main page heading (`assets/heat-title.js`)
 
 `<h1 data-heat>playground</h1>` is redrawn by WebGL (no libraries): a hot blob sweeps over it once,
@@ -85,3 +104,4 @@ The real `<h1>` text comes back if WebGL2 is missing or the effect has not start
   screen centre); bring the echo back
 - walk: check the recording frame rate and the duplicate thresholds on real footage
 - walk: progress for the first ~20 MB load, cache the model
+- ride: backgrounds / locations, try it on a real phone (button sizes, difficulty)
