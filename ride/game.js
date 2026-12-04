@@ -30,7 +30,8 @@
 
   // ---------------------------------------------------------------- canvas
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d');
+  const mainCtx = canvas.getContext('2d');
+  let ctx = mainCtx;                             // the drawing code below draws into ctx (main or preview)
   let W = 0, H = 0, dpr = 1, S = 1;              // CSS size, pixel ratio, world → screen scale
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -38,8 +39,8 @@
     H = window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    // landscape: ~1000 px of track across; portrait phones: a closer view
-    S = H > W ? W / 420 : Math.min(W / 680, H / 400);
+    // landscape: ~1000 px of track across; portrait phones (the main way to play): ~330 px, close up
+    S = H > W ? W / 330 : Math.min(W / 680, H / 400);
     S = Math.max(0.35, S);
   }
   window.addEventListener('resize', resize);
@@ -119,6 +120,8 @@
 
   // ---------------------------------------------------------------- bike
   // Local frame coordinates (x forward, y down, origin = the middle of the frame part)
+  const BASE_LEAN = 0.32;                  // the rider leans forward a little
+  const RIDER_LEAN_FWD = 0.5, RIDER_LEAN_BACK = 0.4;   // extra bend while leaning, radians
   function geometry(p) {
     const b = p.base, rest = p.susp + 8;
     const g = {
@@ -131,26 +134,112 @@
       seat: { x: -b * 0.12, y: -10 },
       peg: { x: b * 0.02, y: 10 },
     };
-    const lean = 0.32;                     // the rider leans forward a little
     g.hip = { x: g.seat.x, y: g.seat.y - 3 };
-    g.shoulder = { x: g.hip.x + p.body * Math.sin(lean), y: g.hip.y - p.body * Math.cos(lean) };
-    g.headC = { x: g.shoulder.x + (p.head + 3) * Math.sin(lean), y: g.shoulder.y - (p.head + 3) * Math.cos(lean) };
+    Object.assign(g, pose(g, p, 0));
     return g;
+  }
+  // shoulder and head for a lean of the upper body (0 = sitting, > 0 forward, < 0 back)
+  function pose(g, p, lean) {
+    const a = BASE_LEAN + lean, sx = Math.sin(a), sy = -Math.cos(a);
+    const shoulder = { x: g.hip.x + p.body * sx, y: g.hip.y + p.body * sy };
+    return { shoulder, headC: { x: shoulder.x + (p.head + 3) * sx, y: shoulder.y + (p.head + 3) * sy } };
+  }
+
+  // The wheel's outline = the convex hull of its letter: "O" rolls, "H" is a square wheel, "A" a
+  // triangle. Measured once per letter from the glyph drawn on a small canvas, in units of the
+  // letter's ink height, around the middle of its ink box (where glyph() puts the letter).
+  const hullCache = new Map();
+  function letterHull(ch) {
+    if (hullCache.has(ch)) return hullCache.get(ch);
+    const N = 240, c = document.createElement('canvas');
+    c.width = c.height = N;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    const m = inkBox(ch, 600), ink = Math.max(1, m.a + m.d), size = (100 * 100) / ink, k = size / 100;
+    g.font = `600 ${size}px Inter, Arial, sans-serif`;
+    g.fillText(ch, N / 2 - ((m.r - m.l) / 2) * k, N / 2 + ((m.a - m.d) / 2) * k);
+    const px = g.getImageData(0, 0, N, N).data, pts = [];
+    for (let y = 0; y < N; y++) {
+      let x0 = -1, x1 = -1;
+      for (let x = 0; x < N; x++) if (px[(y * N + x) * 4 + 3] > 110) { if (x0 < 0) x0 = x; x1 = x; }
+      if (x0 >= 0) pts.push({ x: x0, y }, { x: x0, y: y + 1 }, { x: x1 + 1, y }, { x: x1 + 1, y: y + 1 });
+    }
+    let hull = null;
+    if (pts.length >= 8) {
+      hull = simplify(convexHull(pts), 28).map((p) => ({ x: (p.x - N / 2) / 100, y: (p.y - N / 2) / 100 }));
+      const xs = hull.map((p) => p.x), ys = hull.map((p) => p.y);
+      // a hair-thin letter ("I", "|") would be a stick, not a wheel: give it some thickness
+      if (Math.max(...xs) - Math.min(...xs) < 0.12 || Math.max(...ys) - Math.min(...ys) < 0.12) hull = null;
+    }
+    hullCache.set(ch, hull);
+    return hull;
+  }
+  function convexHull(points) {          // monotone chain
+    const p = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
+    const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+    const lo = [], up = [];
+    for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+    for (let i = p.length - 1; i >= 0; i--) { const q = p[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  // drop the corners that matter least (smallest triangle with their neighbours) down to max
+  function simplify(poly, max) {
+    const p = poly.slice();
+    const area = (i) => {
+      const a = p[(i + p.length - 1) % p.length], b = p[i], c = p[(i + 1) % p.length];
+      return Math.abs((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)) / 2;
+    };
+    while (p.length > 3) {
+      let best = 0, bestA = Infinity;
+      for (let i = 0; i < p.length; i++) { const a = area(i); if (a < bestA) { bestA = a; best = i; } }
+      if (p.length <= max && bestA > 4) break;
+      p.splice(best, 1);
+    }
+    return p;
+  }
+  // the wheel for the current settings: outline around the axle, where the letter is drawn
+  // relative to the axle, and the farthest point (to put the bike on the ground at the start)
+  function wheelShape(p) {
+    const hull = letterHull(p.tWheel || 'O'), d = p.wheel * 2;
+    if (!hull) return { verts: null, ink: { x: 0, y: 0 }, maxR: p.wheel, grip: 1 };
+    const v = hull.map((q) => ({ x: q.x * d, y: q.y * d }));
+    const c = Vertices.centre(v);
+    const verts = v.map((q) => ({ x: q.x - c.x, y: q.y - c.y }));
+    const maxR = Math.max(...verts.map((q) => Math.hypot(q.x, q.y)));
+    // roundness = the closest edge / the farthest corner (circle 1, "O" ~0.85, "H" ~0.6, "A" ~0.45):
+    // the engine pushes less through a wheel with corners, so square wheels are really harder
+    let minR = Infinity;
+    for (let i = 0; i < verts.length; i++) {
+      const a = verts[i], b = verts[(i + 1) % verts.length];
+      minR = Math.min(minR, Math.abs(a.x * b.y - a.y * b.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
+    }
+    const grip = Math.max(0.4, Math.min(1, minR / maxR / 0.85));
+    return { verts, ink: { x: -c.x, y: -c.y }, maxR, grip };
   }
 
   let engine, track, bike;
   let crashed = false, finished = false, started = false, runStart = 0, runTime = 0;
+  let riderLean = 0;                         // drawn lean of the rider, eases toward the lean keys
 
-  function buildBike(x, y) {
+  function buildBike(x, y, shape) {
     const p = params, g = geometry(p);
     const group = Body.nextGroup(true);      // the bike's parts never collide with each other
     const frame = Bodies.rectangle(x, y, p.base * 0.7, 12, { density: 0.004, collisionFilter: { group }, label: 'frame' });
-    const head = Bodies.circle(x + g.headC.x, y + g.headC.y, p.head, { density: 0.0006, collisionFilter: { group }, label: 'head' });
+    // the head is a sensor (weight only): the crash is checked against the drawn head, which leans
+    const head = Bodies.circle(x + g.headC.x, y + g.headC.y, p.head, { density: 0.0006, isSensor: true, collisionFilter: { group }, label: 'head' });
     const chassis = Body.create({ parts: [frame, head], collisionFilter: { group }, friction: 0.5 });
 
     const wheelOpts = { friction: 0.95, frictionStatic: 0.6, restitution: 0.05, density: 0.0007, collisionFilter: { group }, label: 'wheel' };
-    const rear = Bodies.circle(x + g.rearWheel.x, y + g.rearWheel.y, p.wheel, wheelOpts);
-    const front = Bodies.circle(x + g.frontWheel.x, y + g.frontWheel.y, p.wheel, wheelOpts);
+    const makeWheel = (wx, wy) => {
+      const w = shape.verts
+        ? Bodies.fromVertices(wx, wy, [shape.verts.map((q) => ({ x: wx + q.x, y: wy + q.y }))], wheelOpts)
+        : Bodies.circle(wx, wy, p.wheel, wheelOpts);
+      Body.setPosition(w, { x: wx, y: wy });
+      // the same weight as a round wheel of this size, whatever the letter: only the shape changes
+      Body.setMass(w, 0.0007 * Math.PI * p.wheel * p.wheel);
+      return w;
+    };
+    const rear = makeWheel(x + g.rearWheel.x, y + g.rearWheel.y);
+    const front = makeWheel(x + g.frontWheel.x, y + g.frontWheel.y);
 
     // each wheel hangs on two springs: one straight above it (the suspension) and one toward the
     // middle of the frame (keeps it from swinging back and forth)
@@ -169,7 +258,7 @@
         }));
       }
     }
-    return { chassis, frame, head, rear, front, springs, g };
+    return { chassis, frame, head, rear, front, springs, g, shape };
   }
 
   function startRun() {
@@ -179,18 +268,31 @@
     engine.constraintIterations = 6;
     track = makeTrack(seed);
     Composite.add(engine.world, groundBodies(track.pts));
-    const g = geometry(params);
-    bike = buildBike(120, -(g.rest + params.wheel) - 3);
+    const g = geometry(params), shape = wheelShape(params);
+    bike = buildBike(120, -(g.rest + shape.maxR) - 3, shape);
     Composite.add(engine.world, [bike.chassis, bike.rear, bike.front, ...bike.springs]);
-    Events.on(engine, 'collisionStart', (ev) => {
-      for (const pair of ev.pairs) {
-        const other = pair.bodyA === bike.head ? pair.bodyB : pair.bodyB === bike.head ? pair.bodyA : null;
-        if (other && other.label === 'ground') crash('landed on the head');
-      }
-    });
-    crashed = false; finished = false; started = false; runTime = 0;
+    crashed = false; finished = false; started = false; runTime = 0; riderLean = 0;
     camX = bike.chassis.position.x; camY = bike.chassis.position.y;
     hideMessage();
+  }
+
+  // where the drawn head is now, in the world
+  function headWorld() {
+    const { frame, chassis, g } = bike;
+    const h = pose(g, params, riderLean).headC, c = Math.cos(chassis.angle), s = Math.sin(chassis.angle);
+    return { x: frame.position.x + h.x * c - h.y * s, y: frame.position.y + h.x * s + h.y * c };
+  }
+  // does a circle touch the track line (or is it under it)?
+  function hitsGround(pt, r) {
+    const pts = track.pts;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      if (b.x < pt.x - r || a.x > pt.x + r) continue;
+      const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / L));
+      if (Math.hypot(a.x + dx * t - pt.x, a.y + dy * t - pt.y) < r) return true;
+    }
+    return pt.y > groundY(pt.x);
   }
 
   function crash(why) {
@@ -268,7 +370,7 @@
         const a = chassis.angle, fx = Math.cos(a), fy = Math.sin(a);
         const speed = chassis.velocity.x * fx + chassis.velocity.y * fy;
         if (speed < top * params.wheel) {
-          const f = TUNE.engine * (chassis.mass + rear.mass + front.mass);
+          const f = TUNE.engine * bike.shape.grip * (chassis.mass + rear.mass + front.mass);
           Body.applyForce(rear, rear.position, { x: fx * f, y: fy * f });
         }
         // the engine also lifts the front (a wheelie): lean forward to keep it down
@@ -288,6 +390,10 @@
       Body.setAngularVelocity(chassis, Math.max(-0.12, Math.min(0.12, av)));
     }
     Engine.update(engine, STEP);
+    // the rider bends forward / back with the lean keys (drawn; the head follows for the crash)
+    const target = lean > 0 ? RIDER_LEAN_FWD : lean < 0 ? -RIDER_LEAN_BACK : 0;
+    riderLean += (target - riderLean) * 0.2;
+    if (alive && hitsGround(headWorld(), params.head * 0.95)) crash('landed on the head');
 
     if (started && alive) runTime = performance.now() - runStart;
     if (alive && chassis.position.x > track.finishX) finish();
@@ -362,11 +468,14 @@
   }
 
   function drawBike(fg) {
-    const { chassis, frame, head, rear, front, g } = bike;
+    const { chassis, frame, rear, front, g, shape } = bike;
     const ang = chassis.angle, c = Math.cos(ang), s = Math.sin(ang);
     const toW = (pt) => ({ x: frame.position.x + pt.x * c - pt.y * s, y: frame.position.y + pt.x * s + pt.y * c });
     const P = {};
-    for (const k of ['pivot', 'steer', 'bar', 'seat', 'peg', 'hip', 'shoulder']) P[k] = toW(g[k]);
+    for (const k of ['pivot', 'steer', 'bar', 'seat', 'peg', 'hip']) P[k] = toW(g[k]);
+    const body = pose(g, params, riderLean);
+    P.shoulder = toW(body.shoulder);
+    P.head = toW(body.headC);
     // the swingarm and the fork stop at the rim, not in the middle of the wheel letter
     const toRim = (from, w) => {
       const dx = w.position.x - from.x, dy = w.position.y - from.y, d = Math.hypot(dx, dy) || 1;
@@ -385,9 +494,10 @@
     bone(P.steer, P.bar, frameText, fc, LETTER * 0.85, 800);
     ctx.globalAlpha = 1;
 
-    // wheels: the letter spins with the wheel, a "+" marks the hub so the spin is visible
+    // wheels: the letter is the wheel's real outline and turns around the axle; "+" marks the axle
     for (const w of [rear, front]) {
-      glyph(params.tWheel || 'O', w.position.x, w.position.y, params.wheel * 2, w.angle, 600);
+      const wc = Math.cos(w.angle), ws = Math.sin(w.angle), o = shape.ink;
+      glyph(params.tWheel || 'O', w.position.x + o.x * wc - o.y * ws, w.position.y + o.x * ws + o.y * wc, params.wheel * 2, w.angle, 600);
       glyph('+', w.position.x, w.position.y, params.wheel * 0.5, w.angle, 600);
     }
 
@@ -401,40 +511,46 @@
     const arm = limb(P.shoulder, P.bar, params.arms, 1); // elbow down
     bone(P.shoulder, arm.joint, riderText, rc, LETTER, 600);
     bone(arm.joint, arm.end, riderText, rc, LETTER, 600);
-    glyph(params.tHead || 'o', head.position.x, head.position.y, params.head * 2, ang, 700);
+    glyph(params.tHead || 'o', P.head.x, P.head.y, params.head * 2, ang + riderLean, 700);
   }
 
-  function render() {
-    const dark = theme === 'dark';
-    const fg = dark ? '#fff' : '#000', bg = dark ? '#000' : '#fff';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.translate(view.x, view.y);
-    ctx.scale(view.z, view.z);
-    ctx.translate(-camX, -camY);
-    const Z = view.z;
-
-    // the track: one line
-    const x0 = camX - view.x / Z - 60, x1 = camX + (W - view.x) / Z + 60;
+  // the track line between world x0 and x1; Z = current zoom (keeps the line 2 px thick)
+  function drawTrack(x0, x1, Z, fg) {
     ctx.strokeStyle = fg;
     ctx.lineWidth = 2 / Z;
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    let started2 = false;
+    let on = false;
     for (let i = 0; i < track.pts.length; i++) {
       const p = track.pts[i], n = track.pts[i + 1];
       if (n && n.x < x0) continue;
-      if (p.x > x1) { if (started2) ctx.lineTo(p.x, p.y); break; }
-      if (!started2) { ctx.moveTo(p.x, p.y); started2 = true; } else ctx.lineTo(p.x, p.y);
+      if (p.x > x1) { if (on) ctx.lineTo(p.x, p.y); break; }
+      if (!on) { ctx.moveTo(p.x, p.y); on = true; } else ctx.lineTo(p.x, p.y);
     }
     ctx.stroke();
+  }
+
+  function colors() {
+    const dark = theme === 'dark';
+    return { dark, fg: dark ? '#fff' : '#000', bg: dark ? '#000' : '#fff' };
+  }
+
+  function render() {
+    const { dark, fg, bg } = colors();
+    const vx = W / 2, vy = H * (H > W ? 0.6 : 0.56), Z = S;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(vx, vy);
+    ctx.scale(Z, Z);
+    ctx.translate(-camX, -camY);
+    drawTrack(camX - vx / Z - 60, camX + (W - vx) / Z + 60, Z, fg);
 
     // start and finish
     ctx.fillStyle = fg;
     ctx.setLineDash([6 / Z, 6 / Z]);
-    for (const [x, label] of customizing ? [] : [[60, 'START'], [track.finishX, 'FINISH']]) {
+    for (const [x, label] of [[60, 'START'], [track.finishX, 'FINISH']]) {
       const y = groundY(x);
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -456,6 +572,37 @@
     ctx.fillRect(0, H - 3, W * prog, 3);
   }
 
+  // the bike close up in the little window on top of the settings
+  const previewCanvas = document.getElementById('preview');
+  const previewCtx = previewCanvas.getContext('2d');
+  function renderPreview() {
+    const r = previewCanvas.getBoundingClientRect();
+    if (r.width < 10 || r.height < 10) return;
+    const pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr);
+    if (previewCanvas.width !== pw || previewCanvas.height !== ph) { previewCanvas.width = pw; previewCanvas.height = ph; }
+    const { fg, bg } = colors(), b = bikeBox(), ch = bike.chassis;
+    const Z = Math.min(4, (r.width * 0.72) / b.w, (r.height * 0.72) / b.h);
+    const cx = ch.position.x + b.cx, cy = ch.position.y + b.cy;
+    ctx = previewCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, r.width, r.height);
+    ctx.save();
+    ctx.translate(r.width / 2, r.height / 2);
+    ctx.scale(Z, Z);
+    ctx.translate(-cx, -cy);
+    drawTrack(cx - r.width / (2 * Z) - 20, cx + r.width / (2 * Z) + 20, Z, fg);
+    drawBike(fg);
+    ctx.restore();
+    ctx = mainCtx;
+  }
+  // the bike and the rider around the frame's middle: size and centre offset, world px
+  function bikeBox() {
+    const g = bike.g, p = params, R = bike.shape.maxR;
+    const t = Math.min(g.headC.y - p.head, g.shoulder.y, g.bar.y), btm = g.rest + R;
+    return { w: p.base + 2 * R, h: btm - t, cx: 0, cy: (t + btm) / 2 };
+  }
+
   function groundY(x) {
     const pts = track.pts;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -467,25 +614,6 @@
     return 0;
   }
 
-  // ---------------------------------------------------------------- camera
-  // view = where the camera point lands on the screen (x, y) and the zoom (z)
-  const view = { x: W / 2, y: H * 0.56, z: S };
-  function ease(o, t, k) { for (const key in t) o[key] += (t[key] - o[key]) * k; }
-  // the screen rectangle not covered by the top buttons and the settings panel
-  function freeArea() {
-    const top = document.querySelector('.hud-top').getBoundingClientRect().bottom + 8;
-    const p = panel.getBoundingClientRect();
-    const left = { x: 0, y: top, w: p.left, h: H - top };        // panel on the right
-    const above = { x: 0, y: top, w: W, h: p.top - top };        // panel along the bottom
-    return left.w * left.h >= above.w * above.h ? left : above;
-  }
-  // the bike and the rider around the frame's middle: size and centre offset, world px
-  function bikeBox() {
-    const g = bike.g, p = params;
-    const t = Math.min(g.headC.y - p.head, g.shoulder.y, g.bar.y), btm = g.rest + p.wheel;
-    return { w: p.base + 2 * p.wheel, h: btm - t, cx: 0, cy: (t + btm) / 2 };
-  }
-
   // ---------------------------------------------------------------- loop
   let customizing = false, acc = 0, last = performance.now();
   const clock = document.getElementById('clock');
@@ -493,27 +621,17 @@
     requestAnimationFrame(frame);
     const dt = Math.min(100, now - last);
     last = now;
-    {
-      acc += dt;
-      let n = 0;
-      while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
-      if (n === 5) acc = 0;
-    }
-    const ch = bike.chassis;
-    if (customizing) {
-      // the bike close up, in the middle of the part of the screen the panel leaves free
-      const r = freeArea(), b = bikeBox();
-      const z = Math.min(4, (r.w * 0.62) / b.w, (r.h * 0.62) / b.h);
-      ease(view, { x: r.x + r.w / 2, y: r.y + r.h / 2, z }, 0.18);
-      camX += (ch.position.x + b.cx - camX) * 0.25;
-      camY += (ch.position.y + b.cy - camY) * 0.25;
-    } else {
-      ease(view, { x: W / 2, y: H * 0.56, z: S }, 0.18);
-      const tx = ch.position.x + Math.max(-120, Math.min(220, ch.velocity.x * 14));
-      camX += (tx - camX) * 0.08;
-      camY += (ch.position.y - 40 - camY) * 0.08;
-    }
+    acc += dt;
+    let n = 0;
+    while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
+    if (n === 5) acc = 0;
+    // the camera looks ahead in the direction of travel, less on a narrow (portrait) screen
+    const ch = bike.chassis, half = W / (2 * S);
+    const tx = ch.position.x + Math.max(-0.35 * half, Math.min(0.6 * half, ch.velocity.x * 14));
+    camX += (tx - camX) * 0.08;
+    camY += (ch.position.y - 40 - camY) * 0.08;
     render();
+    if (customizing) renderPreview();
     clock.textContent = fmt(runTime);
   }
 
@@ -570,6 +688,7 @@
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = e.target.value;
       store.set('bike', params);
+      if (k === 'tWheel') startRun();   // a new letter = a new wheel shape
     });
   }
   function setPanel(open) {
@@ -579,8 +698,15 @@
     for (const k in controls) controls[k] = false;
     document.querySelectorAll('.tbtn.down').forEach((b) => b.classList.remove('down'));
     customizing = open;
+    placePanel();
     startRun();                         // a fresh bike at the start: settles in the preview, then rides
   }
+  // portrait phones: the panel starts right under the buttons (they may wrap onto two rows)
+  function placePanel() {
+    const portrait = window.matchMedia('(orientation: portrait) and (max-width: 699px)').matches;
+    panel.style.top = portrait ? Math.round(document.querySelector('.hud-top').getBoundingClientRect().bottom + 8) + 'px' : '';
+  }
+  window.addEventListener('resize', placePanel);
   document.getElementById('btn-bike').addEventListener('click', () => setPanel(panel.classList.contains('hidden')));
   document.getElementById('btn-close').addEventListener('click', () => setPanel(false));
   document.getElementById('btn-defaults').addEventListener('click', () => {
@@ -591,12 +717,22 @@
   });
   syncUI();
 
+  // the letters are measured in Inter: measure again once the font has arrived
+  if (document.fonts && document.fonts.load) {
+    document.fonts.load('600 100px Inter').then(() => {
+      metricsCache.clear();
+      hullCache.clear();
+      if (!started) startRun();
+    }).catch(() => {});
+  }
+
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
 
   // debug hook for tests in the console
   window.__ride = {
     get bike() { return bike; }, get engine() { return engine; }, get track() { return track; }, input, step, tune: TUNE,
-    get state() { return { crashed, finished, started, runTime, seed }; },
+    get state() { return { crashed, finished, started, runTime, seed, riderLean }; },
+    letterHull, get shape() { return bike.shape; },
   };
 
   startRun();

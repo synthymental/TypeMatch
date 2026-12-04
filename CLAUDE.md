@@ -73,22 +73,32 @@ Measured on the owner's iPhone: GPU, ~18 detections/s at ~48 ms, 60 fps drawing.
 An original game in the trial-bike genre (don't copy any existing game's name, levels or look).
 `game.js` + matter.js 0.19.0; the bike and the rider are drawn as letters on a canvas (wheels =
 one glyph, frame / rider = words along the bones), black bg + white line or the inverse (◐).
+Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
+once showed the new page with the old script). Portrait phones are the main way to play (closer
+view, `S = W / 330`); no "turn the phone" hint any more.
 - tracks: `makeTrack(seed)`, random features (jump + drop, bumps, short step-up ramps, cliffs, hills),
   steepness capped so they stay climbable. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
-- bike: chassis (frame + head circle) on two springs per wheel; crash = head touches the ground.
+- wheels: the collision shape is the convex hull of the wheel letter (`letterHull()`: the glyph
+  drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a square wheel, "A" a triangle; mass
+  as a round wheel of that size. The engine pushes `× grip` (roundness: closest edge / farthest
+  corner ÷ 0.85, ≥ 0.4), so angular letters are slower: bot times O 15 s, H 19 s, A 33 s; L / I
+  barely move. Hulls are measured again when Inter has loaded.
+- bike: chassis (frame + head part, the head is a sensor = weight only) on two springs per wheel.
+  Crash = the DRAWN head (which leans) touches the track line (`hitsGround(headWorld())`).
   Gas spins the rear wheel and pushes along the frame only while it touches the ground; gas also
   lifts the front (`TUNE.wheelie`): gas alone flips the bike back, you have to lean forward.
-  Lean = a force pair on the wheels (weight shift) + a little spin in the air.
+  Lean = a force pair on the wheels (weight shift) + a little spin in the air; the rider bends
+  forward 0.5 / back 0.4 rad with it (`riderLean`, drawn only).
   Knobs in `TUNE` (wheelie 0.0045, engine 0.0011, lean 0.0025, leanSpin 0.006).
-- "customize" panel: wheel size, length, suspension, arms, legs, body, head, and the letters; saved
-  to localStorage, changing anything restarts the run. While it is open the bike is shown close up
-  in the part of the screen the panel leaves free (`freeArea()`: left of the panel, or above it —
-  on portrait phones the panel is a bottom sheet), physics runs with the controls ignored.
+- "customize" panel: a preview window on top (`renderPreview()`, sticky while the sliders scroll),
+  then wheel size, length, suspension, arms, legs, body, head, letters; saved to localStorage,
+  changing anything restarts the run, physics runs with the controls ignored while it is open.
+  On portrait phones the panel covers everything under the buttons (`placePanel()`).
 - keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse
   pointers: just the signs, no circles (owner's wish), brighter and bigger while held.
-- `window.__ride = {bike, engine, track, input, step, tune, state}`: call `step()` in a loop to
-  test physics without rAF (the hidden browser pane throttles rAF).
+- `window.__ride = {bike, engine, track, input, step, tune, state, letterHull, shape}`: call
+  `step()` in a loop to test physics without rAF (the hidden browser pane throttles rAF).
 
 ## Main page heading (`assets/heat-title.js`)
 
@@ -107,4 +117,5 @@ The real `<h1>` text comes back if WebGL2 is missing or the effect has not start
   screen centre); bring the echo back
 - walk: check the recording frame rate and the duplicate thresholds on real footage
 - walk: progress for the first ~20 MB load, cache the model
-- ride: backgrounds / locations, try it on a real phone (button sizes, difficulty)
+- ride: backgrounds / locations, try it on a real phone (button sizes, difficulty); gas alone
+  finishes 1 of 4 test tracks since the head check became geometric — maybe a bit more wheelie
