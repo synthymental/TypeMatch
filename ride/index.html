@@ -24,7 +24,7 @@
     <link rel="icon" href="../favicon.png" type="image/png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Grenze+Gotisch:wght@400..900&family=UnifrakturMaguntia&family=Pirata+One&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../assets/ui.css">
     <style>
         :root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
@@ -122,7 +122,7 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <script src="../assets/ui.js" defer></script>
-    <script src="game.js?v=6" defer></script>
+    <script src="game.js?v=7" defer></script>
 </head>
 <body>
     <canvas id="game"></canvas>
@@ -173,6 +173,14 @@
         </div>
         <div class="controls-block">
             <h3>letters</h3>
+            <div class="control-group"><label for="p-font">Font</label>
+                <select class="select" id="p-font">
+                    <option value="grenze">Grenze Gotisch</option>
+                    <option value="fraktur">UnifrakturMaguntia</option>
+                    <option value="pirata">Pirata One</option>
+                    <option value="grotesk">Inter (grotesk)</option>
+                </select>
+            </div>
             <div class="letters-row">
                 <label>wheels<input class="text-input" id="t-wheel" maxlength="12" spellcheck="false" autocapitalize="characters" placeholder="letter or word"></label>
                 <label>head<input class="text-input" id="t-head" maxlength="1" spellcheck="false"></label>

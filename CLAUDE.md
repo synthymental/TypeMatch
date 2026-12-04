@@ -74,6 +74,9 @@ An original game in the trial-bike genre (don't copy any existing game's name, l
 `game.js` + matter.js 0.19.0; the bike and the rider are drawn as letters on a canvas (wheels =
 one glyph, frame / rider = words along the bones), ◐ cycles `THEMES`: black + white, grey
 (#8e8e8e on #2e2e2e, after a book-title picture the owner liked), white + black.
+Letters are blackletter by default: `FONTS` = Grenze Gotisch (default), UnifrakturMaguntia,
+Pirata One (Google Fonts), and Inter = "grotesk"; chosen under "letters" in the panel
+(`params.font`). Metrics and wheel hulls are cached per font and measured again when it loads.
 Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
 once showed the new page with the old script). Portrait phones are the main way to play (closer
 view, `S = W / 440`; landscape `min(W / 900, H / 530)`, then × the zoom slider in the top bar,
@@ -88,7 +91,8 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
   paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a
   square wheel, "A" a triangle, "GO" a lens (barely moves), a long word nearly a circle; mass
   as a round wheel of that size. The engine pushes `× grip` (roundness: closest edge / farthest
-  corner ÷ 0.85, ≥ 0.4), so angular letters are slower: bot times O 15 s, H 19 s, A 33 s; L / I
+  corner, divided by the same for "O" in that font, ≥ 0.4 — a blackletter "O" is pointy but is
+  still that font's round wheel), so angular letters are slower: bot times O 15 s, H 19 s, A 33 s; L / I
   barely move. Hulls are measured again when Inter has loaded.
 - bike: chassis (frame + head part, the head is a sensor = weight only) on two springs per wheel.
   Crash = the DRAWN head (which leans) touches the track line (`hitsGround(headWorld())`).

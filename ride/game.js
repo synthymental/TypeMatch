@@ -11,6 +11,7 @@
     wheelF: 24, wheelR: 24, base: 100, susp: 14, // front / rear wheel radius, wheelbase, suspension
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
+    font: 'grenze',                              // a key of FONTS
   };
   const STEP = 1000 / 60;                        // physics step, ms
   const TRACK_LENGTH = 7000;
@@ -24,6 +25,18 @@
     set(k, v) { try { localStorage.setItem('ride.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
 
+  // the letters' typeface: blackletter by default (free Google Fonts), Inter = the grotesk.
+  // fixed = the font has one weight only (use it instead of the bold/semibold asked for)
+  const FONTS = {
+    grenze: { family: '"Grenze Gotisch", serif', fixed: 0 },
+    fraktur: { family: 'UnifrakturMaguntia, serif', fixed: 400 },
+    pirata: { family: '"Pirata One", serif', fixed: 400 },
+    grotesk: { family: 'Inter, Arial, sans-serif', fixed: 0 },
+  };
+  function fontCSS(weight, size) {
+    const f = FONTS[params.font] || FONTS.grenze;
+    return `${f.fixed || weight} ${size}px ${f.family}`;
+  }
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
   // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black
@@ -172,7 +185,8 @@
   // small canvas, in units of the wheel's diameter, around the point paintWheel draws at.
   const hullCache = new Map();
   function letterHull(ch) {
-    if (hullCache.has(ch)) return hullCache.get(ch);
+    const key = params.font + '|' + ch;
+    if (hullCache.has(key)) return hullCache.get(key);
     const N = 240, c = document.createElement('canvas');
     c.width = c.height = N;
     const g = c.getContext('2d', { willReadFrequently: true });
@@ -193,7 +207,7 @@
       // a hair-thin letter ("I", "|") would be a stick, not a wheel: give it some thickness
       if (Math.max(...xs) - Math.min(...xs) < 0.12 || Math.max(...ys) - Math.min(...ys) < 0.12) hull = null;
     }
-    hullCache.set(ch, hull);
+    hullCache.set(key, hull);
     return hull;
   }
   function convexHull(points) {          // monotone chain
@@ -219,6 +233,17 @@
     }
     return p;
   }
+  // the closest edge / the farthest corner, seen from the centre of the shape (circle = 1)
+  function roundness(poly) {
+    const c = Vertices.centre(poly);
+    let minR = Infinity, maxR = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const a = { x: poly[i].x - c.x, y: poly[i].y - c.y }, q = poly[(i + 1) % poly.length], b = { x: q.x - c.x, y: q.y - c.y };
+      maxR = Math.max(maxR, Math.hypot(a.x, a.y));
+      minR = Math.min(minR, Math.abs(a.x * b.y - a.y * b.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
+    }
+    return minR / (maxR || 1);
+  }
   // the wheel for the current settings: outline around the axle, where the letter is drawn
   // relative to the axle, and the farthest point (to put the bike on the ground at the start)
   function wheelShape(p, r) {
@@ -228,14 +253,11 @@
     const c = Vertices.centre(v);
     const verts = v.map((q) => ({ x: q.x - c.x, y: q.y - c.y }));
     const maxR = Math.max(...verts.map((q) => Math.hypot(q.x, q.y)));
-    // roundness = the closest edge / the farthest corner (circle 1, "O" ~0.85, "H" ~0.6, "A" ~0.45):
-    // the engine pushes less through a wheel with corners, so square wheels are really harder
-    let minR = Infinity;
-    for (let i = 0; i < verts.length; i++) {
-      const a = verts[i], b = verts[(i + 1) % verts.length];
-      minR = Math.min(minR, Math.abs(a.x * b.y - a.y * b.x) / (Math.hypot(b.x - a.x, b.y - a.y) || 1));
-    }
-    const grip = Math.max(0.4, Math.min(1, minR / maxR / 0.85));
+    // the engine pushes less through a wheel with corners, so square wheels are really harder.
+    // Measured against the "O" of the same font (a blackletter "O" is pointy too, but it is
+    // still the round wheel of that font): Inter "O" 1, "H" ~0.7, "A" ~0.6
+    const oHull = letterHull('O'), ref = oHull ? roundness(oHull) : 0.85;
+    const grip = Math.max(0.4, Math.min(1, roundness(verts) / Math.max(0.3, ref)));
     return { r, verts, ink: { x: -c.x, y: -c.y }, maxR, grip };
   }
 
@@ -444,10 +466,10 @@
   let camX = 0, camY = 0, look = 0;           // look = how far ahead of the bike the camera looks
   const metricsCache = new Map();
   function inkBox(ch, weight) {
-    const key = weight + ch;
+    const key = params.font + '|' + weight + ch;
     if (!metricsCache.has(key)) {
       ctx.save();
-      ctx.font = `${weight} 100px Inter, Arial, sans-serif`;
+      ctx.font = fontCSS(weight, 100);
       const m = ctx.measureText(ch);
       ctx.restore();
       metricsCache.set(key, {
@@ -466,7 +488,7 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.font = `${weight} ${size}px Inter, Arial, sans-serif`;
+    ctx.font = fontCSS(weight, size);
     ctx.fillText(ch, -((m.r - m.l) / 2) * k, ((m.a - m.d) / 2) * k);
     ctx.restore();
   }
@@ -580,7 +602,7 @@
       ctx.moveTo(x, y);
       ctx.lineTo(x, y - 150);
       ctx.stroke();
-      ctx.font = `700 ${14}px Inter, Arial, sans-serif`;
+      ctx.font = fontCSS(700, 16);
       ctx.fillText(label, x + 6, y - 140);
     }
     ctx.setLineDash([]);
@@ -712,6 +734,7 @@
       if (window.smUpdateSlider) window.smUpdateSlider(el);
     }
     for (const [k, id] of Object.entries(TEXTS)) document.getElementById(id).value = params[k];
+    document.getElementById('p-font').value = params.font;
   }
   for (const [k, id] of Object.entries(SLIDERS)) {
     document.getElementById(id).addEventListener('input', (e) => {
@@ -761,17 +784,29 @@
     store.set('bike', params);
     syncUI();
     startRun();
+    loadFont();
   });
   syncUI();
 
-  // the letters are measured in Inter: measure again once the font has arrived
-  if (document.fonts && document.fonts.load) {
-    document.fonts.load('600 100px Inter').then(() => {
+  // the letters are measured in their font: measure again once it has arrived (web fonts load late)
+  function loadFont() {
+    if (!document.fonts || !document.fonts.load) return;
+    const want = params.font;
+    Promise.all([document.fonts.load(fontCSS(600, 100), 'Oo'), document.fonts.load(fontCSS(800, 100), 'Oo')]).then(() => {
+      if (params.font !== want) return;
       metricsCache.clear();
       hullCache.clear();
       if (!started) startRun();
     }).catch(() => {});
   }
+  loadFont();
+  const fontEl = document.getElementById('p-font');
+  fontEl.addEventListener('change', () => {
+    params.font = FONTS[fontEl.value] ? fontEl.value : 'grenze';
+    store.set('bike', params);
+    startRun();                         // new letters = new wheel shapes
+    loadFont();
+  });
 
   document.addEventListener('visibilitychange', () => { last = performance.now(); acc = 0; });
 
