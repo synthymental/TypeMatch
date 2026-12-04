@@ -41,7 +41,12 @@ Settled behaviour (asked for by the owner):
   switched off)
 - invert (`state.invert`, chip after "things"): the effect goes on the live objects and the world
   stays real (`u_invert` flips the box mask in the scene shader); with mosaic + invert the frozen
-  cards are mosaicked too (`u_band` in the card shader)
+  cards are mosaicked too (`u_band` in the card shader). Choosing an effect resets invert to its
+  default: on for mosaic (`INVERTED_BY_DEFAULT`), off for the rest; the chip flips it
+- "⇄ camera" (next to Back, only when `enumerateDevices` shows ≥ 2 cameras) switches back ↔ front
+  (`state.facing`). The front camera is shown mirrored like a selfie: `mirrored()` flips the
+  cover uniform, detection x, the motion dx and the card crop. Switching stops the old stream
+  first (phones run one camera at a time), clears cards and tracks, resets the camera model
 - duplicates are merged (`mergeDuplicates` in main.js: same class IoU > 0.4 or one inside the
   other; different classes IoU > 0.6; tracker keeps the older ID when two tracks overlap > 0.5)
 - echo: switched OFF for now (`ECHO_ENABLED = false` in main.js, button hidden) — the owner wants

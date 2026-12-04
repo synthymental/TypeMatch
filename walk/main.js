@@ -70,7 +70,7 @@ const ui = {
   intro: $('intro'), introStatus: $('intro-status'), start: $('btn-start'),
   hud: $('hud'), stats: $('stats'), toast: $('toast'),
   effect: $('btn-effect'), auto: $('btn-auto'), shutter: $('btn-shutter'), clear: $('btn-clear'),
-  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'), echo: $('btn-echo'), invert: $('btn-invert'),
+  rec: $('btn-rec'), save: $('btn-save'), recLabel: $('rec-label'), filters: $('filters'), echo: $('btn-echo'), invert: $('btn-invert'), flip: $('btn-flip'),
 };
 
 const state = {
@@ -79,6 +79,7 @@ const state = {
   echo: ECHO_ENABLED ? ECHO_STEPS[0] : 0,
   freezeMode: 'auto',         // 'auto' freezes by itself, 'tap' only on a tap, 'follow' never (boxes just follow)
   invert: false,              // the effect goes on the objects instead of the world
+  facing: 'environment',      // 'environment' (back) or 'user' (front, shown mirrored like a selfie)
   running: false,
   // camera: screen = world × z + (x, y). x, y = accumulated shift (CSS px), z = accumulated zoom
   cam: { x: 0, y: 0, z: 1 },
@@ -167,13 +168,64 @@ function onDetections(detections, cam) {
   const dets = [];
   for (const d of mergeDuplicates(detections)) {
     if (!state.classes[categoryOf(d.label)]) continue;
-    const world = toWorld({ x: L.ox + d.x * L.dw, y: L.oy + d.y * L.dh, w: d.w * L.dw, h: d.h * L.dh }, cam);
+    const dx = mirrored() ? 1 - d.x - d.w : d.x;   // the front camera is shown mirrored
+    const world = toWorld({ x: L.ox + dx * L.dw, y: L.oy + d.y * L.dh, w: d.w * L.dw, h: d.h * L.dh }, cam);
     dets.push({ label: d.label, score: d.score, ...world });
   }
   tracker.update(dets, performance.now());
 }
 
 // ---------------------------------------------------------------- camera
+const mirrored = () => state.facing === 'user';
+
+function openStream(facing) {
+  return navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+    audio: false,
+  });
+}
+
+// show the "⇄ camera" button only when the device has more than one camera
+async function updateFlipButton() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const cams = devices.filter((d) => d.kind === 'videoinput').length;
+    ui.flip.classList.toggle('hidden', cams < 2);
+  } catch { /* leave it hidden */ }
+}
+
+let flipping = false;
+async function flipCamera() {
+  if (!state.running || flipping) return;
+  flipping = true;
+  const from = state.facing;
+  const next = from === 'environment' ? 'user' : 'environment';
+  // phones can run only one camera at a time: stop this one first
+  if (video.srcObject) video.srcObject.getTracks().forEach((t) => t.stop());
+  let stream;
+  try {
+    stream = await openStream(next);
+  } catch (err) {
+    console.warn('[walk] flip', err && err.name);
+    toast('Could not switch the camera', 2000);
+    try { stream = await openStream(from); } catch { flipping = false; return; }
+    video.srcObject = stream;
+    try { await video.play(); } catch { /* autoplay */ }
+    flipping = false;
+    return;
+  }
+  video.srcObject = stream;
+  try { await video.play(); } catch { /* autoplay */ }
+  state.facing = next;
+  // a different picture: the frozen cards and the camera model belong to the old one
+  clearCards();
+  tracker.tracks = [];
+  motion.reset();
+  Object.assign(state.cam, { x: 0, y: 0, z: 1 });
+  flipping = false;
+  toast(next === 'user' ? 'Front camera' : 'Back camera', 1000);
+}
+
 async function startCamera() {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showIntroError('The camera needs a secure (https) page and a recent browser.');
@@ -183,10 +235,7 @@ async function startCamera() {
   setIntroStatus('Starting the camera… allow access if the browser asks');
   let stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: false,
-    });
+    stream = await openStream(state.facing);
   } catch (err) {
     console.error('[walk] getUserMedia', err && err.name, err && err.message);
     ui.start.classList.remove('dim');
@@ -203,6 +252,7 @@ async function startCamera() {
   ui.stats.classList.remove('hidden');
   if (!detector.ready) toast(detector.failed ? 'Detection model failed to load' : 'Loading the model…', 2500);
   keepScreenOn();
+  updateFlipButton();
   watchVideoFrames();
   requestAnimationFrame(frame);
 }
@@ -249,7 +299,8 @@ document.addEventListener('visibilitychange', () => {
 function freeze(track, now) {
   const L = cover();
   const b = toScreen(track.display);
-  // the part of the box that is actually inside the camera frame, in video pixels
+  // the part of the box that is actually inside the camera frame, in pixels of the picture as
+  // shown (mirrored for the front camera)
   const x0 = Math.max(0, (b.x - L.ox) / L.s);
   const y0 = Math.max(0, (b.y - L.oy) / L.s);
   const x1 = Math.min(L.vw, (b.x + b.w - L.ox) / L.s);
@@ -262,7 +313,15 @@ function freeze(track, now) {
   const crop = document.createElement('canvas');
   crop.width = Math.max(2, Math.round(onScreen.w * ratio * scale));
   crop.height = Math.max(2, Math.round(onScreen.h * ratio * scale));
-  crop.getContext('2d').drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, crop.width, crop.height);
+  const cctx = crop.getContext('2d');
+  if (mirrored()) {
+    // the same area in the real (unmirrored) video, drawn flipped so the card matches the screen
+    cctx.translate(crop.width, 0);
+    cctx.scale(-1, 1);
+    cctx.drawImage(video, L.vw - x1, y0, x1 - x0, y1 - y0, 0, 0, crop.width, crop.height);
+  } else {
+    cctx.drawImage(video, x0, y0, x1 - x0, y1 - y0, 0, 0, crop.width, crop.height);
+  }
 
   state.cards.push({
     tex: renderer.createCardTexture(crop),
@@ -423,7 +482,8 @@ function frame(now) {
       // the picture grew by k around the screen centre, then moved by (dx, dy)
       const k = Math.pow(m.zoom, DEPTH_GAIN);
       const cx = W / 2, cy = H / 2;
-      state.cam.x = cx + k * (state.cam.x - cx) + m.dx * L.dw;
+      const dx = mirrored() ? -m.dx : m.dx;      // the front camera is shown mirrored
+      state.cam.x = cx + k * (state.cam.x - cx) + dx * L.dw;
       state.cam.y = cy + k * (state.cam.y - cy) + m.dy * L.dh;
       state.cam.z *= k;
     }
@@ -480,7 +540,10 @@ function draw(now) {
   renderer.render({
     mode: state.effect,
     invert: state.invert,
-    cover: [W / L.dw, H / L.dh, -L.ox / L.dw, -L.oy / L.dh],
+    // screen → video uv; mirrored for the front camera (uv.x = 1 − uv.x)
+    cover: mirrored()
+      ? [-W / L.dw, H / L.dh, 1 + L.ox / L.dw, -L.oy / L.dh]
+      : [W / L.dw, H / L.dh, -L.ox / L.dw, -L.oy / L.dh],
     boxes,
     cards,
     trailAmount: TRAIL_AMOUNT,
@@ -747,10 +810,15 @@ ui.shutter.addEventListener('click', takePhoto);
 ui.save.addEventListener('click', savePending);
 ui.rec.addEventListener('click', toggleRecording);
 ui.effect.textContent = state.effect;
+// effects whose default is "on the objects" (invert on); the rest start on the world
+const INVERTED_BY_DEFAULT = ['mosaic'];
 ui.effect.addEventListener('click', () => {
   state.effect = EFFECTS[(EFFECTS.indexOf(state.effect) + 1) % EFFECTS.length];
   ui.effect.textContent = state.effect;
+  state.invert = INVERTED_BY_DEFAULT.includes(state.effect);
+  ui.invert.classList.toggle('on', state.invert);
 });
+ui.flip.addEventListener('click', flipCamera);
 // freeze button: auto → tap → follow → auto
 const FREEZE_MODES = ['auto', 'tap', 'follow'];
 const FREEZE_TOASTS = {

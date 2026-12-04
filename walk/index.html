@@ -67,6 +67,7 @@
             display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none;
         }
         .hud-top > * { pointer-events: auto; }
+        .hud-left { display: flex; gap: 8px; align-items: flex-start; }
         .stats { font: 500 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-dim); padding: 7px 11px; min-height: 0; text-align: right; white-space: pre; }
 
         .hud-bottom {
@@ -133,7 +134,10 @@
     <video id="video" playsinline muted autoplay></video>
 
     <header class="hud-top">
-        <a class="pill" href="https://synthymental.com/">← Back</a>
+        <div class="hud-left">
+            <a class="pill" href="https://synthymental.com/">← Back</a>
+            <button class="pill hidden" id="btn-flip" aria-label="Switch between the back and the front camera">⇄ camera</button>
+        </div>
         <div class="pill stats hidden" id="stats"></div>
     </header>
 
