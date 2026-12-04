@@ -13,7 +13,8 @@
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
     trackStyle: 'lines', tTrack: 'RIDE THE LINE · ',  // the road: lines / blocks / text, and its text
-    roadDepth: 58, roadAngle: 38,                // blocks / text: how deep and at what angle
+    roadDepth: 58, roadAngle: 38, roadOffset: 0, // blocks / text: how deep, at what angle, and how
+                                                 // far the slab slides under the bike (% of depth)
   };
   const STEP = 1000 / 60;                        // physics step, ms
   const TRACK_LENGTH = 7000;
@@ -588,8 +589,10 @@
         track.cum = [0];
         for (let i = 1; i < pts.length; i++) track.cum.push(track.cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
       }
+      // offset slides the slab toward the front, so the bike rides inside it, not on its front edge
+      const k = params.roadOffset / 100, bx = -DEPTH.x * k, by = -DEPTH.y * k;
       for (let i = 0; i < pts.length - 1; i++) {
-        const p = pts[i], q = pts[i + 1];
+        const p = { x: pts[i].x + bx, y: pts[i].y + by }, q = { x: pts[i + 1].x + bx, y: pts[i + 1].y + by };
         if (Math.max(q.x, q.x + DEPTH.x) < x0) continue;
         if (Math.min(p.x, p.x + DEPTH.x) > x1) break;
         ctx.beginPath();
@@ -846,8 +849,8 @@
   // bike settings
   const panel = document.getElementById('panel');
   const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head',
-    roadDepth: 'p-depth', roadAngle: 'p-angle' };
-  const LOOK_ONLY = ['roadDepth', 'roadAngle'];   // change the picture, not the bike: no restart
+    roadDepth: 'p-depth', roadAngle: 'p-angle', roadOffset: 'p-offset' };
+  const LOOK_ONLY = ['roadDepth', 'roadAngle', 'roadOffset'];   // change the picture, not the bike: no restart
   const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track' };
   function syncUI() {
     for (const [k, id] of Object.entries(SLIDERS)) {

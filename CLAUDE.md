@@ -78,8 +78,9 @@ one glyph, frame / rider = words along the bones), ◐ cycles `THEMES` (bg, road
 the owner made in the colour test.
 Road looks (`params.trackStyle`, "track" block in the panel): lines; blocks = every straight piece
 as a slab seen at an angle (the line + the line pushed back by `DEPTH`, like the owner's sketch;
-"Depth" 8–240 world px and "Angle" 5–175° sliders = `params.roadDepth` / `roadAngle`, default 58 / 38°,
-look only, no restart); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
+"Depth" 8–1200 world px (up to about the whole screen), "Angle" 5–175°, "Offset" 0–100 % of the
+depth (slides the slab toward the viewer so the bike rides inside it) = `params.roadDepth` /
+`roadAngle` / `roadOffset`, default 58 / 38° / 0, look only, no restart); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
 slanted with its slab and cut at the corners (`roadText()`: clip to the slab, affine transform).
 Physics stays on the front line in every look.
 Letters are blackletter by default: `FONTS` = UnifrakturMaguntia (default) and Inter = "grotesk"
