@@ -75,7 +75,9 @@ An original game in the trial-bike genre (don't copy any existing game's name, l
 one glyph, frame / rider = words along the bones), black bg + white line or the inverse (◐).
 Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
 once showed the new page with the old script). Portrait phones are the main way to play (closer
-view, `S = W / 330`); no "turn the phone" hint any more.
+view, `S = W / 380`; landscape `min(W / 780, H / 460)`); no "turn the phone" hint any more.
+Camera: `camX = bike x + look` (only the look-ahead and the height are smoothed, the height is
+clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave the frame.
 - tracks: `makeTrack(seed)`, random features (jump + drop, bumps, short step-up ramps, cliffs, hills),
   steepness capped so they stay climbable. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
@@ -91,8 +93,9 @@ view, `S = W / 330`); no "turn the phone" hint any more.
   Lean = a force pair on the wheels (weight shift) + a little spin in the air; the rider bends
   forward 0.5 / back 0.4 rad with it (`riderLean`, drawn only).
   Knobs in `TUNE` (wheelie 0.0045, engine 0.0011, lean 0.0025, leanSpin 0.006).
-- "customize" panel: a preview window on top (`renderPreview()`, sticky while the sliders scroll),
-  then wheel size, length, suspension, arms, legs, body, head, letters; saved to localStorage,
+- "customize" panel: a preview window on top (`renderPreview()`, sticky while the sliders scroll;
+  tapping it closes the panel = back to the track), then front / rear wheel size (separate:
+  `wheelF` / `wheelR`, the rear one drives and sets the top speed), length, suspension, arms, legs, body, head, letters; saved to localStorage,
   changing anything restarts the run, physics runs with the controls ignored while it is open.
   On portrait phones the panel covers everything under the buttons (`placePanel()`).
 - keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse
