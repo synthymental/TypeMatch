@@ -13,6 +13,7 @@
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
     trackStyle: 'lines', tTrack: 'RIDE THE LINE · ',  // the road: lines / blocks / text, and its text
+    roadDepth: 58, roadAngle: 38,                // blocks / text: how deep and at what angle
   };
   const STEP = 1000 / 60;                        // physics step, ms
   const TRACK_LENGTH = 7000;
@@ -568,10 +569,17 @@
   // The road: "lines" = the track line; "blocks" = every straight piece as a slab seen at an angle
   // (the line + the same line pushed back by DEPTH, joined at the corners); "text" = a sentence
   // written along the slabs, its letters slanted with them and cut at the corners.
-  const DEPTH = { x: 46, y: -36 };             // how far "back" the road goes, world px
-  const DEPTH_LEN = Math.hypot(DEPTH.x, DEPTH.y);
+  // how far "back" the road goes: params.roadDepth world px at params.roadAngle degrees
+  // (0 = to the right, 90 = straight up, 180 = to the left); the sliders under "track"
+  let DEPTH = { x: 46, y: -36 }, DEPTH_LEN = 58;
+  function updateDepth() {
+    const a = (params.roadAngle * Math.PI) / 180;
+    DEPTH_LEN = params.roadDepth;
+    DEPTH = { x: Math.cos(a) * DEPTH_LEN, y: -Math.sin(a) * DEPTH_LEN };
+  }
   function drawTrack(x0, x1, Z, col) {
     const style = params.trackStyle, pts = track.pts;
+    updateDepth();
     ctx.strokeStyle = col.road;
     ctx.lineWidth = 2 / Z;
     if (style === 'blocks' || style === 'text') {
@@ -582,8 +590,8 @@
       }
       for (let i = 0; i < pts.length - 1; i++) {
         const p = pts[i], q = pts[i + 1];
-        if (q.x + DEPTH.x < x0) continue;
-        if (p.x > x1) break;
+        if (Math.max(q.x, q.x + DEPTH.x) < x0) continue;
+        if (Math.min(p.x, p.x + DEPTH.x) > x1) break;
         ctx.beginPath();
         ctx.moveTo(p.x, p.y);
         ctx.lineTo(q.x, q.y);
@@ -837,7 +845,9 @@
 
   // bike settings
   const panel = document.getElementById('panel');
-  const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head' };
+  const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head',
+    roadDepth: 'p-depth', roadAngle: 'p-angle' };
+  const LOOK_ONLY = ['roadDepth', 'roadAngle'];   // change the picture, not the bike: no restart
   const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track' };
   function syncUI() {
     for (const [k, id] of Object.entries(SLIDERS)) {
@@ -850,13 +860,14 @@
     document.getElementById('p-font').value = params.font;
     document.querySelectorAll('#track-style button').forEach((b) => b.classList.toggle('active', b.dataset.value === params.trackStyle));
     document.getElementById('track-text-row').classList.toggle('hidden', params.trackStyle !== 'text');
+    document.getElementById('track-shape').classList.toggle('hidden', params.trackStyle === 'lines');
   }
   for (const [k, id] of Object.entries(SLIDERS)) {
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = Number(e.target.value);
       document.getElementById(id + '-v').textContent = params[k];
       store.set('bike', params);
-      startRun();                       // the new bike at the start, so you see it right away
+      if (!LOOK_ONLY.includes(k)) startRun();   // the new bike at the start, so you see it right away
     });
   }
   for (const [k, id] of Object.entries(TEXTS)) {

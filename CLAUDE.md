@@ -77,8 +77,9 @@ one glyph, frame / rider = words along the bones), ◐ cycles `THEMES` (bg, road
 (#ffbde3 / road #ecafd2 on #2b00ff) and greys on black with a red road (#ff0000) — the last two
 the owner made in the colour test.
 Road looks (`params.trackStyle`, "track" block in the panel): lines; blocks = every straight piece
-as a slab seen at an angle (the line + the line pushed back by `DEPTH` {46, −36}, like the
-owner's sketch); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
+as a slab seen at an angle (the line + the line pushed back by `DEPTH`, like the owner's sketch;
+"Depth" 8–240 world px and "Angle" 5–175° sliders = `params.roadDepth` / `roadAngle`, default 58 / 38°,
+look only, no restart); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
 slanted with its slab and cut at the corners (`roadText()`: clip to the slab, affine transform).
 Physics stays on the front line in every look.
 Letters are blackletter by default: `FONTS` = UnifrakturMaguntia (default) and Inter = "grotesk"
