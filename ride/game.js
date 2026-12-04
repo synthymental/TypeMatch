@@ -12,6 +12,7 @@
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
+    trackStyle: 'lines', tTrack: 'RIDE THE LINE · ',  // the road: lines / blocks / text, and its text
   };
   const STEP = 1000 / 60;                        // physics step, ms
   const TRACK_LENGTH = 7000;
@@ -39,11 +40,15 @@
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (!FONTS[params.font]) params.font = DEFAULTS.font;   // fonts that were dropped
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
-  // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black
+  // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black,
+  // pink on blue and grey on black with a red road (the last two picked by the owner in the colour test)
+  const mono = (bg, fg) => ({ bg, road: fg, rider: fg, bike: fg, wheels: fg });
   const THEMES = {
-    dark: { fg: '#fff', bg: '#000', bar: 'rgba(255,255,255,0.25)' },
-    grey: { fg: '#8e8e8e', bg: '#2e2e2e', bar: 'rgba(142,142,142,0.3)' },
-    light: { fg: '#000', bg: '#fff', bar: 'rgba(0,0,0,0.2)' },
+    dark: mono('#000000', '#ffffff'),
+    grey: mono('#2e2e2e', '#8e8e8e'),
+    light: mono('#ffffff', '#000000'),
+    blue: { bg: '#2b00ff', road: '#ecafd2', rider: '#ffbde3', bike: '#ffbde3', wheels: '#ffbde3' },
+    red: { bg: '#000000', road: '#ff0000', rider: '#a8a8a8', bike: '#9c9c9c', wheels: '#a3a3a3' },
   };
   let theme = store.get('theme', 'dark');
   if (!THEMES[theme]) theme = 'dark';
@@ -529,7 +534,7 @@
 
     // frame: swingarm, top, fork, bar — letters of the "bike" text, bold and a little dimmer
     ctx.fillStyle = col.bike;
-    ctx.globalAlpha = custom ? 1 : 0.78;
+    ctx.globalAlpha = col.bike === col.rider ? 0.78 : 1;   // one colour for all: the frame a bit dimmer
     const fc = { i: 0 };
     const frameText = params.tFrame || ' ';
     bone(P.pivot, toRim(P.pivot, rear), frameText, fc, LETTER, 800);
@@ -560,15 +565,46 @@
     glyph(params.tHead || 'o', P.head.x, P.head.y, params.head * 2, ang + riderLean, 700);
   }
 
-  // the track line between world x0 and x1; Z = current zoom (keeps the line 2 px thick)
-  function drawTrack(x0, x1, Z, fg) {
-    ctx.strokeStyle = fg;
+  // The road: "lines" = the track line; "blocks" = every straight piece as a slab seen at an angle
+  // (the line + the same line pushed back by DEPTH, joined at the corners); "text" = a sentence
+  // written along the slabs, its letters slanted with them and cut at the corners.
+  const DEPTH = { x: 46, y: -36 };             // how far "back" the road goes, world px
+  const DEPTH_LEN = Math.hypot(DEPTH.x, DEPTH.y);
+  function drawTrack(x0, x1, Z, col) {
+    const style = params.trackStyle, pts = track.pts;
+    ctx.strokeStyle = col.road;
     ctx.lineWidth = 2 / Z;
+    if (style === 'blocks' || style === 'text') {
+      ctx.lineJoin = 'miter';
+      if (!track.cum) {                        // distance along the road at each point (for the text)
+        track.cum = [0];
+        for (let i = 1; i < pts.length; i++) track.cum.push(track.cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p = pts[i], q = pts[i + 1];
+        if (q.x + DEPTH.x < x0) continue;
+        if (p.x > x1) break;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(q.x, q.y);
+        ctx.lineTo(q.x + DEPTH.x, q.y + DEPTH.y);
+        ctx.lineTo(p.x + DEPTH.x, p.y + DEPTH.y);
+        ctx.closePath();
+        if (style === 'blocks') {
+          ctx.fillStyle = col.bg;
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          roadText(p, q, track.cum[i], col);
+        }
+      }
+      return;
+    }
     ctx.lineJoin = 'round';
     ctx.beginPath();
     let on = false;
-    for (let i = 0; i < track.pts.length; i++) {
-      const p = track.pts[i], n = track.pts[i + 1];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], n = pts[i + 1];
       if (n && n.x < x0) continue;
       if (p.x > x1) { if (on) ctx.lineTo(p.x, p.y); break; }
       if (!on) { ctx.moveTo(p.x, p.y); on = true; } else ctx.lineTo(p.x, p.y);
@@ -576,10 +612,45 @@
     ctx.stroke();
   }
 
+  // the letters of the road text that fall on the piece p → q (the current path = its slab)
+  let textLayout = null;
+  function roadText(p, q, s0, col) {
+    const text = params.tTrack || '';   // repeated exactly as typed ("HEY" → HEYHEYHEY)
+    if (!text.trim()) return;
+    const size = DEPTH_LEN * 1.15;
+    const font = fontCSS(800, size);
+    if (!textLayout || textLayout.text !== text || textLayout.font !== font) {
+      ctx.save();
+      ctx.font = font;
+      const offs = [], widths = [];
+      let x = 0;
+      for (const ch of text) { const w = ctx.measureText(ch).width; offs.push(x); widths.push(w); x += w; }
+      ctx.restore();
+      textLayout = { text, font, chars: [...text], offs, widths, total: Math.max(1, x), wmax: Math.max(...widths) };
+    }
+    const L = textLayout, len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (len < 0.5) return;
+    const dx = (q.x - p.x) / len, dy = (q.y - p.y) / len;
+    ctx.save();
+    ctx.clip();
+    // x runs along the piece, y "up" runs back along DEPTH: the letters lean with the slab
+    ctx.transform(dx, dy, -DEPTH.x / DEPTH_LEN, -DEPTH.y / DEPTH_LEN, p.x, p.y);
+    ctx.font = L.font;
+    ctx.fillStyle = col.road;
+    const s1 = s0 + len;
+    for (let r = Math.floor((s0 - L.wmax) / L.total); r * L.total <= s1; r++) {
+      for (let j = 0; j < L.chars.length; j++) {
+        const gx = r * L.total + L.offs[j];
+        if (gx + L.widths[j] < s0 || gx > s1 || !L.chars[j].trim()) continue;
+        ctx.fillText(L.chars[j], gx - s0, -DEPTH_LEN * 0.08);
+      }
+    }
+    ctx.restore();
+  }
+
   function colors() {
-    const t = THEMES[theme];
-    if (!custom) return { ...t, road: t.fg, rider: t.fg, bike: t.fg, wheels: t.fg };
-    return { ...custom, fg: custom.road, bar: hexA(custom.road, 0.3) };
+    const c = custom || THEMES[theme];
+    return { ...c, fg: c.road, bar: hexA(c.road, 0.3) };
   }
   function hexA(hex, a) {
     const n = parseInt(hex.slice(1), 16);
@@ -596,7 +667,7 @@
     ctx.translate(vx, vy);
     ctx.scale(Z, Z);
     ctx.translate(-camX, -camY);
-    drawTrack(camX - vx / Z - 60, camX + (W - vx) / Z + 60, Z, fg);
+    drawTrack(camX - vx / Z - 60, camX + (W - vx) / Z + 60, Z, colors());
 
     // start and finish
     ctx.fillStyle = fg;
@@ -642,7 +713,7 @@
     ctx.translate(r.width / 2, r.height / 2);
     ctx.scale(Z, Z);
     ctx.translate(-cx, -cy);
-    drawTrack(cx - r.width / (2 * Z) - 20, cx + r.width / (2 * Z) + 20, Z, fg);
+    drawTrack(cx - r.width / (2 * Z) - 20, cx + r.width / (2 * Z) + 20, Z, colors());
     drawBike(colors());
     ctx.restore();
     ctx = mainCtx;
@@ -767,7 +838,7 @@
   // bike settings
   const panel = document.getElementById('panel');
   const SLIDERS = { wheelF: 'p-wheel-f', wheelR: 'p-wheel-r', base: 'p-base', susp: 'p-susp', arms: 'p-arms', legs: 'p-legs', body: 'p-body', head: 'p-head' };
-  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider' };
+  const TEXTS = { tWheel: 't-wheel', tHead: 't-head', tFrame: 't-frame', tRider: 't-rider', tTrack: 't-track' };
   function syncUI() {
     for (const [k, id] of Object.entries(SLIDERS)) {
       const el = document.getElementById(id);
@@ -777,6 +848,8 @@
     }
     for (const [k, id] of Object.entries(TEXTS)) document.getElementById(id).value = params[k];
     document.getElementById('p-font').value = params.font;
+    document.querySelectorAll('#track-style button').forEach((b) => b.classList.toggle('active', b.dataset.value === params.trackStyle));
+    document.getElementById('track-text-row').classList.toggle('hidden', params.trackStyle !== 'text');
   }
   for (const [k, id] of Object.entries(SLIDERS)) {
     document.getElementById(id).addEventListener('input', (e) => {
@@ -821,6 +894,12 @@
   document.getElementById('btn-bike').addEventListener('click', () => setPanel(panel.classList.contains('hidden')));
   document.getElementById('btn-close').addEventListener('click', () => setPanel(false));
   document.getElementById('preview-card').addEventListener('click', () => setPanel(false));   // tap the bike = ride
+  // the road's look
+  document.querySelectorAll('#track-style button').forEach((b) => b.addEventListener('click', () => {
+    params.trackStyle = b.dataset.value;
+    store.set('bike', params);
+    syncUI();
+  }));
   document.getElementById('btn-defaults').addEventListener('click', () => {
     params = { ...DEFAULTS };
     store.set('bike', params);

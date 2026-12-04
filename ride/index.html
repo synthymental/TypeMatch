@@ -126,7 +126,7 @@
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
     <script src="../assets/ui.js" defer></script>
-    <script src="game.js?v=8" defer></script>
+    <script src="game.js?v=9" defer></script>
 </head>
 <body>
     <canvas id="game"></canvas>
@@ -140,7 +140,7 @@
         <div class="hud-group">
             <button class="pill" id="btn-restart" title="Restart (R)">↺</button>
             <button class="pill" id="btn-track" title="A new random track">new track</button>
-            <button class="pill" id="btn-theme" title="Black, grey or white">◐</button>
+            <button class="pill" id="btn-theme" title="Colours">◐</button>
             <button class="pill" id="btn-bike">customize</button>
         </div>
     </header>
@@ -196,7 +196,16 @@
             <p class="hint">Bigger wheels roll over holes but flip easier; a tall rider hits the ground sooner.</p>
         </div>
         <div class="controls-block">
-            <h3>colours (test)</h3>
+            <h3>track</h3>
+            <div class="segmented" id="track-style">
+                <button data-value="lines">Lines</button>
+                <button data-value="blocks">Blocks</button>
+                <button data-value="text">Text</button>
+            </div>
+            <div class="control-group" id="track-text-row"><label for="t-track">Text along the road</label><input class="text-input" id="t-track" maxlength="80" spellcheck="false"></div>
+        </div>
+        <details class="controls-block advanced"><summary>Advanced</summary><div class="advanced-body">
+            <h3>colours</h3>
             <div class="colors-grid">
                 <label><input type="color" id="c-rider"><span>rider<br><span class="hex" id="c-rider-v"></span></span></label>
                 <label><input type="color" id="c-bike"><span>bike<br><span class="hex" id="c-bike-v"></span></span></label>
@@ -209,7 +218,7 @@
                 <button id="c-copy">Copy</button>
             </div>
             <p class="hint">Reset or ◐ go back to the theme colours. Copy puts the five colours in the clipboard.</p>
-        </div>
+        </div></details>
     </aside>
 </body>
 </html>

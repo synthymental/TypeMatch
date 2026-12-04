@@ -72,11 +72,18 @@ Measured on the owner's iPhone: GPU, ~18 detections/s at ~48 ms, 60 fps drawing.
 
 An original game in the trial-bike genre (don't copy any existing game's name, levels or look).
 `game.js` + matter.js 0.19.0; the bike and the rider are drawn as letters on a canvas (wheels =
-one glyph, frame / rider = words along the bones), ◐ cycles `THEMES`: black + white, grey
-(#8e8e8e on #2e2e2e, after a book-title picture the owner liked), white + black.
+one glyph, frame / rider = words along the bones), ◐ cycles `THEMES` (bg, road, rider, bike, wheels): black + white, grey
+(#8e8e8e on #2e2e2e, after a book-title picture the owner liked), white + black, pink on blue
+(#ffbde3 / road #ecafd2 on #2b00ff) and greys on black with a red road (#ff0000) — the last two
+the owner made in the colour test.
+Road looks (`params.trackStyle`, "track" block in the panel): lines; blocks = every straight piece
+as a slab seen at an angle (the line + the line pushed back by `DEPTH` {46, −36}, like the
+owner's sketch); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
+slanted with its slab and cut at the corners (`roadText()`: clip to the slab, affine transform).
+Physics stays on the front line in every look.
 Letters are blackletter by default: `FONTS` = UnifrakturMaguntia (default) and Inter = "grotesk"
 (Grenze Gotisch and Pirata One were tried and dropped), chosen under "letters" (`params.font`).
-Colour test block in the panel ("colours (test)", temporary): rider, bike, wheels, road, background
+Colour test (in the panel under "Advanced"): rider, bike, wheels, road, background
 pickers → `custom` (localStorage `ride.colors`), overrides the theme; Reset or ◐ drop it; Copy puts
 the five hex values in the clipboard. Metrics and wheel hulls are cached per font and measured again when it loads.
 Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
