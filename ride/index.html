@@ -63,15 +63,18 @@
         .touch { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none;
             padding: 0 18px calc(var(--safe-b) + 18px); display: flex; justify-content: space-between; align-items: flex-end; }
         .touch .side { display: flex; gap: 14px; pointer-events: auto; }
+        /* no circles: just the sign, the whole square around it is the button */
         .tbtn {
-            width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35);
-            background: rgba(40, 40, 40, 0.55); color: #fff; font: 600 13px Inter, sans-serif;
+            width: 74px; height: 74px; border: 0; padding: 0; background: none; color: #fff;
+            font: 700 17px Inter, sans-serif; opacity: 0.55; -webkit-tap-highlight-color: transparent;
             display: flex; align-items: center; justify-content: center; touch-action: none;
-            backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+            transition: opacity 0.08s, transform 0.08s;
         }
-        .tbtn .ico { font-size: 26px; line-height: 1; }
-        .tbtn.down { background: rgba(255, 255, 255, 0.85); color: #000; }
-        .tbtn.gas { width: 86px; height: 86px; }
+        .tbtn .ico { font-size: 34px; line-height: 1; }
+        .tbtn.down { opacity: 1; transform: scale(1.15); }
+        .tbtn.gas { width: 86px; height: 86px; font-size: 20px; }
+        .tbtn { text-shadow: 0 0 8px #000, 0 0 3px #000; }   /* readable over the track line */
+        body.light .tbtn { color: #000; text-shadow: 0 0 8px #fff, 0 0 3px #fff; }
         .keys-hint { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4;
             font: 500 12px Inter, sans-serif; color: #888; pointer-events: none; white-space: nowrap; }
 
@@ -86,6 +89,15 @@
         .letters-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .letters-row label { font-size: 12px; color: #aaa; display: flex; flex-direction: column; gap: 4px; }
         .letters-row .text-input { padding: 8px 10px; }
+        /* portrait phones: the settings are a sheet along the bottom, the bike stays visible above */
+        @media (orientation: portrait) and (max-width: 699px) {
+            .panel { top: auto; left: 10px; right: 10px; bottom: calc(var(--safe-b) + 10px); width: auto; max-width: none; height: 50%; }
+        }
+        /* phones on their side: a narrower panel on the right, the bike on the left */
+        @media (orientation: landscape) and (max-height: 500px) {
+            .panel { width: min(320px, 48vw); top: calc(var(--safe-t) + 54px); bottom: 8px; }
+        }
+        body.customizing .touch, body.customizing .keys-hint, body.customizing .rotate-hint { display: none; }
         .hidden { display: none !important; }
 
         .rotate-hint { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); z-index: 3;
@@ -109,7 +121,7 @@
             <button class="pill" id="btn-restart" title="Restart (R)">↺</button>
             <button class="pill" id="btn-track" title="A new random track">new track</button>
             <button class="pill" id="btn-theme" title="Black or white">◐</button>
-            <button class="pill" id="btn-bike">bike</button>
+            <button class="pill" id="btn-bike">customize</button>
         </div>
     </header>
 

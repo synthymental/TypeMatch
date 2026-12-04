@@ -81,9 +81,12 @@ one glyph, frame / rider = words along the bones), black bg + white line or the 
   lifts the front (`TUNE.wheelie`): gas alone flips the bike back, you have to lean forward.
   Lean = a force pair on the wheels (weight shift) + a little spin in the air.
   Knobs in `TUNE` (wheelie 0.0045, engine 0.0011, lean 0.0025, leanSpin 0.006).
-- "bike" panel: wheel size, length, suspension, arms, legs, body, head, and the letters; saved
-  to localStorage, changing anything restarts the run.
-- keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse pointers.
+- "customize" panel: wheel size, length, suspension, arms, legs, body, head, and the letters; saved
+  to localStorage, changing anything restarts the run. While it is open the bike is shown close up
+  in the part of the screen the panel leaves free (`freeArea()`: left of the panel, or above it —
+  on portrait phones the panel is a bottom sheet), physics runs with the controls ignored.
+- keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse
+  pointers: just the signs, no circles (owner's wish), brighter and bigger while held.
 - `window.__ride = {bike, engine, track, input, step, tune, state}`: call `step()` in a loop to
   test physics without rAF (the hidden browser pane throttles rAF).
 

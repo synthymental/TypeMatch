@@ -200,7 +200,8 @@
   }
 
   // ---------------------------------------------------------------- input
-  const input = { gas: false, brake: false, back: false, fwd: false };
+  const controls = { gas: false, brake: false, back: false, fwd: false };
+  const input = controls;
   const KEYS = {
     ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake',
     ArrowLeft: 'back', KeyA: 'back', ArrowRight: 'fwd', KeyD: 'fwd',
@@ -248,9 +249,11 @@
     Body.applyForce(rear, rear.position, { x: upX * f, y: upY * f });
   }
 
+  const IDLE = { gas: false, brake: false, back: false, fwd: false };
   function step() {
     const { chassis, rear, front } = bike;
     const alive = !crashed && !finished;
+    const input = customizing ? IDLE : controls;
     if (alive && (input.gas || input.brake || input.back || input.fwd) && !started) {
       started = true;
       runStart = performance.now();
@@ -408,14 +411,15 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
     ctx.save();
-    ctx.translate(W / 2, H * 0.56);
-    ctx.scale(S, S);
+    ctx.translate(view.x, view.y);
+    ctx.scale(view.z, view.z);
     ctx.translate(-camX, -camY);
+    const Z = view.z;
 
     // the track: one line
-    const x0 = camX - W / (2 * S) - 60, x1 = camX + W / (2 * S) + 60;
+    const x0 = camX - view.x / Z - 60, x1 = camX + (W - view.x) / Z + 60;
     ctx.strokeStyle = fg;
-    ctx.lineWidth = 2 / S;
+    ctx.lineWidth = 2 / Z;
     ctx.lineJoin = 'round';
     ctx.beginPath();
     let started2 = false;
@@ -429,8 +433,8 @@
 
     // start and finish
     ctx.fillStyle = fg;
-    ctx.setLineDash([6 / S, 6 / S]);
-    for (const [x, label] of [[60, 'START'], [track.finishX, 'FINISH']]) {
+    ctx.setLineDash([6 / Z, 6 / Z]);
+    for (const [x, label] of customizing ? [] : [[60, 'START'], [track.finishX, 'FINISH']]) {
       const y = groundY(x);
       ctx.beginPath();
       ctx.moveTo(x, y);
@@ -463,23 +467,52 @@
     return 0;
   }
 
+  // ---------------------------------------------------------------- camera
+  // view = where the camera point lands on the screen (x, y) and the zoom (z)
+  const view = { x: W / 2, y: H * 0.56, z: S };
+  function ease(o, t, k) { for (const key in t) o[key] += (t[key] - o[key]) * k; }
+  // the screen rectangle not covered by the top buttons and the settings panel
+  function freeArea() {
+    const top = document.querySelector('.hud-top').getBoundingClientRect().bottom + 8;
+    const p = panel.getBoundingClientRect();
+    const left = { x: 0, y: top, w: p.left, h: H - top };        // panel on the right
+    const above = { x: 0, y: top, w: W, h: p.top - top };        // panel along the bottom
+    return left.w * left.h >= above.w * above.h ? left : above;
+  }
+  // the bike and the rider around the frame's middle: size and centre offset, world px
+  function bikeBox() {
+    const g = bike.g, p = params;
+    const t = Math.min(g.headC.y - p.head, g.shoulder.y, g.bar.y), btm = g.rest + p.wheel;
+    return { w: p.base + 2 * p.wheel, h: btm - t, cx: 0, cy: (t + btm) / 2 };
+  }
+
   // ---------------------------------------------------------------- loop
-  let paused = false, acc = 0, last = performance.now();
+  let customizing = false, acc = 0, last = performance.now();
   const clock = document.getElementById('clock');
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(100, now - last);
     last = now;
-    if (!paused) {
+    {
       acc += dt;
       let n = 0;
       while (acc >= STEP && n < 5) { step(); acc -= STEP; n++; }
       if (n === 5) acc = 0;
     }
     const ch = bike.chassis;
-    const tx = ch.position.x + Math.max(-120, Math.min(220, ch.velocity.x * 14));
-    camX += (tx - camX) * 0.08;
-    camY += (ch.position.y - 40 - camY) * 0.08;
+    if (customizing) {
+      // the bike close up, in the middle of the part of the screen the panel leaves free
+      const r = freeArea(), b = bikeBox();
+      const z = Math.min(4, (r.w * 0.62) / b.w, (r.h * 0.62) / b.h);
+      ease(view, { x: r.x + r.w / 2, y: r.y + r.h / 2, z }, 0.18);
+      camX += (ch.position.x + b.cx - camX) * 0.25;
+      camY += (ch.position.y + b.cy - camY) * 0.25;
+    } else {
+      ease(view, { x: W / 2, y: H * 0.56, z: S }, 0.18);
+      const tx = ch.position.x + Math.max(-120, Math.min(220, ch.velocity.x * 14));
+      camX += (tx - camX) * 0.08;
+      camY += (ch.position.y - 40 - camY) * 0.08;
+    }
     render();
     clock.textContent = fmt(runTime);
   }
@@ -503,6 +536,7 @@
 
   function applyTheme() {
     document.body.style.background = theme === 'dark' ? '#000' : '#fff';
+    document.body.classList.toggle('light', theme !== 'dark');
   }
   document.getElementById('btn-theme').addEventListener('click', () => {
     theme = theme === 'dark' ? 'light' : 'dark';
@@ -541,8 +575,11 @@
   function setPanel(open) {
     panel.classList.toggle('hidden', !open);
     document.getElementById('btn-bike').classList.toggle('on', open);
-    paused = open;
-    if (!open) startRun();
+    document.body.classList.toggle('customizing', open);
+    for (const k in controls) controls[k] = false;
+    document.querySelectorAll('.tbtn.down').forEach((b) => b.classList.remove('down'));
+    customizing = open;
+    startRun();                         // a fresh bike at the start: settles in the preview, then rides
   }
   document.getElementById('btn-bike').addEventListener('click', () => setPanel(panel.classList.contains('hidden')));
   document.getElementById('btn-close').addEventListener('click', () => setPanel(false));
