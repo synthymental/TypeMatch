@@ -606,7 +606,7 @@
 
   // The road: "lines" = the track line; "blocks" = every straight piece as a slab seen at an angle
   // (the line + the same line pushed back by DEPTH, joined at the corners); "text" = a sentence
-  // written along the slabs, its letters slanted with them and cut at the corners.
+  // painted along the road, every letter whole, lying on the road under it (see roadText).
   // how far "back" the road goes: params.roadDepth world px at params.roadAngle degrees
   // (0 = to the right, 90 = straight up, 180 = to the left); the sliders under "track"
   let DEPTH = { x: 46, y: -36 }, DEPTH_LEN = 58;
@@ -622,12 +622,9 @@
     ctx.lineWidth = 2 / Z;
     if (style === 'blocks' || style === 'text') {
       ctx.lineJoin = 'miter';
-      if (!track.cum) {                        // distance along the road at each point (for the text)
-        track.cum = [0];
-        for (let i = 1; i < pts.length; i++) track.cum.push(track.cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-      }
       // offset slides the slab toward the front, so the bike rides inside it, not on its front edge
       const k = params.roadOffset / 100, bx = -DEPTH.x * k, by = -DEPTH.y * k;
+      if (style === 'text') { roadText(x0, x1, bx, by, col); return; }
       for (let i = 0; i < pts.length - 1; i++) {
         const p = { x: pts[i].x + bx, y: pts[i].y + by }, q = { x: pts[i + 1].x + bx, y: pts[i + 1].y + by };
         if (Math.max(q.x, q.x + DEPTH.x) < x0) continue;
@@ -638,13 +635,9 @@
         ctx.lineTo(q.x + DEPTH.x, q.y + DEPTH.y);
         ctx.lineTo(p.x + DEPTH.x, p.y + DEPTH.y);
         ctx.closePath();
-        if (style === 'blocks') {
-          ctx.fillStyle = col.bg;
-          ctx.fill();
-          ctx.stroke();
-        } else {
-          roadText(p, q, track.cum[i], col);
-        }
+        ctx.fillStyle = col.bg;
+        ctx.fill();
+        ctx.stroke();
       }
       return;
     }
@@ -660,13 +653,17 @@
     ctx.stroke();
   }
 
-  // the letters of the road text that fall on the piece p → q (the current path = its slab)
+  // The road text, repeated exactly as typed ("HEY" → HEYHEYHEY), placed by x: a letter as wide as
+  // w covers the road from x to x + w. It is drawn whole (never cut) on a straight line fitted to
+  // the road under it, so zigzag bumps do not chop it into slivers; the tilt is clamped to ±0.6
+  // (the steepest slopes), so it does not stand up on a cliff wall. x runs along that line, "up"
+  // runs back along DEPTH: the letters lie on the road and lean with it.
   let textLayout = null;
-  function roadText(p, q, s0, col) {
-    const text = params.tTrack || '';   // repeated exactly as typed ("HEY" → HEYHEYHEY)
+  const TEXT_MAX_SLOPE = 0.6;
+  function roadText(x0, x1, bx, by, col) {
+    const text = params.tTrack || '';
     if (!text.trim()) return;
-    const size = DEPTH_LEN * 1.15;
-    const font = fontCSS(800, size);
+    const font = fontCSS(800, DEPTH_LEN * 1.15);
     if (!textLayout || textLayout.text !== text || textLayout.font !== font) {
       ctx.save();
       ctx.font = font;
@@ -676,21 +673,36 @@
       ctx.restore();
       textLayout = { text, font, chars: [...text], offs, widths, total: Math.max(1, x), wmax: Math.max(...widths) };
     }
-    const L = textLayout, len = Math.hypot(q.x - p.x, q.y - p.y);
-    if (len < 0.5) return;
-    const dx = (q.x - p.x) / len, dy = (q.y - p.y) / len;
+    const L = textLayout, pts = track.pts, start = pts[0].x, end = pts[pts.length - 1].x;
+    const margin = L.wmax + Math.abs(DEPTH.x) + Math.abs(bx);   // letters lean out of their x range
+    const from = Math.max(start, x0 - margin), to = Math.min(end, x1 + margin);
+    let seg = 0;                                     // the samples go left to right: walk the points once
+    const yAt = (x) => {
+      while (seg < pts.length - 2 && pts[seg + 1].x < x) seg++;
+      const p = pts[seg], q = pts[seg + 1];
+      return p.y + (q.y - p.y) * ((x - p.x) / ((q.x - p.x) || 1));
+    };
     ctx.save();
-    ctx.clip();
-    // x runs along the piece, y "up" runs back along DEPTH: the letters lean with the slab
-    ctx.transform(dx, dy, -DEPTH.x / DEPTH_LEN, -DEPTH.y / DEPTH_LEN, p.x, p.y);
     ctx.font = L.font;
+    const baseT = ctx.getTransform();
     ctx.fillStyle = col.road;
-    const s1 = s0 + len;
-    for (let r = Math.floor((s0 - L.wmax) / L.total); r * L.total <= s1; r++) {
+    const up = { x: -DEPTH.x / DEPTH_LEN, y: -DEPTH.y / DEPTH_LEN }, base = -DEPTH_LEN * 0.08, N = 6;
+    for (let r = Math.floor((from - start - L.wmax) / L.total); start + r * L.total <= to; r++) {
       for (let j = 0; j < L.chars.length; j++) {
-        const gx = r * L.total + L.offs[j];
-        if (gx + L.widths[j] < s0 || gx > s1 || !L.chars[j].trim()) continue;
-        ctx.fillText(L.chars[j], gx - s0, -DEPTH_LEN * 0.08);
+        const a = start + r * L.total + L.offs[j], w = L.widths[j];
+        if (a + w < from || a > to || !L.chars[j].trim()) continue;
+        // least-squares line through N points of the road under the letter
+        let sx = 0, sy = 0, sxx = 0, sxy = 0;
+        for (let i = 0; i < N; i++) {
+          const x = a + (w * i) / (N - 1), y = yAt(Math.min(end, Math.max(start, x)));
+          sx += x; sy += y; sxx += x * x; sxy += x * y;
+        }
+        const mx = sx / N, my = sy / N, vx = sxx / N - mx * mx;
+        const m = Math.max(-TEXT_MAX_SLOPE, Math.min(TEXT_MAX_SLOPE, vx > 1e-6 ? (sxy / N - mx * my) / vx : 0));
+        ctx.setTransform(baseT);
+        // x axis = (1, m): the letter keeps its width in x, so neighbours meet even on slopes
+        ctx.transform(1, m, up.x, up.y, a + bx, my + m * (a - mx) + by);
+        ctx.fillText(L.chars[j], 0, base);
       }
     }
     ctx.restore();

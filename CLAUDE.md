@@ -81,8 +81,10 @@ lines; blocks = every straight piece
 as a slab seen at an angle (the line + the line pushed back by `DEPTH`, like the owner's sketch;
 "Depth" 8–1200 world px (up to about the whole screen), "Angle" 5–175°, "Offset" 0–100 % of the
 depth (slides the slab toward the viewer so the bike rides inside it) = `params.roadDepth` /
-`roadAngle` / `roadOffset`, default 58 / 38° / 0, look only, no restart); text = `params.tTrack` repeated exactly as typed along the slabs, each letter
-slanted with its slab and cut at the corners (`roadText()`: clip to the slab, affine transform).
+`roadAngle` / `roadOffset`, default 58 / 38° / 0, look only, no restart); text = `params.tTrack` repeated exactly as typed along the road, each
+letter WHOLE, placed by x (a letter w wide covers x … x + w), on a least-squares line through the road
+under it, tilt clamped to ±0.6 (`roadText()`; before, letters were clipped per slab and zigzag bumps / cliffs
+chopped them up or stood them on end — the owner saw it as "the track breaks").
 Physics stays on the front line in every look.
 Start / finish (`drawFlag()`): a chequered strip lying on the road (3 squares wide, as deep as the road; in
 Lines 90 deep at the default angle), the word painted on the road beside it like the road text,
