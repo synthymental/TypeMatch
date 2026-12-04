@@ -81,8 +81,10 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
 - tracks: `makeTrack(seed)`, random features (jump + drop, bumps, short step-up ramps, cliffs, hills),
   steepness capped so they stay climbable. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
-- wheels: the collision shape is the convex hull of the wheel letter (`letterHull()`: the glyph
-  drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a square wheel, "A" a triangle; mass
+- wheels: one letter (drawn as big as the wheel) or a word up to 12 letters (`paintWheel()`: the
+  letters around the rim, tops outward). The collision shape is the convex hull of what
+  paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a
+  square wheel, "A" a triangle, "GO" a lens (barely moves), a long word nearly a circle; mass
   as a round wheel of that size. The engine pushes `× grip` (roundness: closest edge / farthest
   corner ÷ 0.85, ≥ 0.4), so angular letters are slower: bot times O 15 s, H 19 s, A 33 s; L / I
   barely move. Hulls are measured again when Inter has loaded.
@@ -100,6 +102,7 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
   On portrait phones the panel covers everything under the buttons (`placePanel()`).
 - keys ↑↓←→ / WASD, R; touch buttons (lean back / forward left, brake / gas right) on coarse
   pointers: just the signs, no circles (owner's wish), brighter and bigger while held.
+- text fields: the first tap puts the caret at the end (owner's wish: delete and type at once).
 - `window.__ride = {bike, engine, track, input, step, tune, state, letterHull, shape}`: call
   `step()` in a loop to test physics without rAF (the hidden browser pane throttles rAF).
 

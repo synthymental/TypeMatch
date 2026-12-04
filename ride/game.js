@@ -146,18 +146,31 @@
     return { shoulder, headC: { x: shoulder.x + (p.head + 3) * sx, y: shoulder.y + (p.head + 3) * sy } };
   }
 
-  // The wheel's outline = the convex hull of its letter: "O" rolls, "H" is a square wheel, "A" a
-  // triangle. Measured once per letter from the glyph drawn on a small canvas, in units of the
-  // letter's ink height, around the middle of its ink box (where glyph() puts the letter).
+  // A wheel is one letter (drawn as big as the wheel) or a word (its letters around the rim,
+  // like the writing on a tyre). d = the wheel's diameter, angle = how far it has turned.
+  function paintWheel(text, x, y, d, angle) {
+    const chars = [...text];
+    if (chars.length <= 1) { glyph(chars[0] || 'O', x, y, d, angle, 600); return; }
+    const n = chars.length, h = d * Math.min(0.36, 3.2 / (n + 4)), rr = d / 2 - h / 2;
+    for (let i = 0; i < n; i++) {
+      const a = angle + (i * 2 * Math.PI) / n;   // tops of the letters point outward
+      glyph(chars[i], x + Math.sin(a) * rr, y - Math.cos(a) * rr, h, a, 700);
+    }
+  }
+
+  // The wheel's outline = the convex hull of what paintWheel draws: "O" rolls, "H" is a square
+  // wheel, "A" a triangle, "GO" a lens, a long word nearly a circle. Measured once per text on a
+  // small canvas, in units of the wheel's diameter, around the point paintWheel draws at.
   const hullCache = new Map();
   function letterHull(ch) {
     if (hullCache.has(ch)) return hullCache.get(ch);
     const N = 240, c = document.createElement('canvas');
     c.width = c.height = N;
     const g = c.getContext('2d', { willReadFrequently: true });
-    const m = inkBox(ch, 600), ink = Math.max(1, m.a + m.d), size = (100 * 100) / ink, k = size / 100;
-    g.font = `600 ${size}px Inter, Arial, sans-serif`;
-    g.fillText(ch, N / 2 - ((m.r - m.l) / 2) * k, N / 2 + ((m.a - m.d) / 2) * k);
+    const keep = ctx;
+    ctx = g;
+    paintWheel(ch, N / 2, N / 2, 100, 0);
+    ctx = keep;
     const px = g.getImageData(0, 0, N, N).data, pts = [];
     for (let y = 0; y < N; y++) {
       let x0 = -1, x1 = -1;
@@ -500,7 +513,7 @@
     // wheels: the letter is the wheel's real outline and turns around the axle; "+" marks the axle
     for (const w of [rear, front]) {
       const wc = Math.cos(w.angle), ws = Math.sin(w.angle), o = w.shape.ink, r = w.shape.r;
-      glyph(params.tWheel || 'O', w.position.x + o.x * wc - o.y * ws, w.position.y + o.x * ws + o.y * wc, r * 2, w.angle, 600);
+      paintWheel(params.tWheel || 'O', w.position.x + o.x * wc - o.y * ws, w.position.y + o.x * ws + o.y * wc, r * 2, w.angle);
       glyph('+', w.position.x, w.position.y, r * 0.5, w.angle, 600);
     }
 
@@ -693,6 +706,15 @@
     });
   }
   for (const [k, id] of Object.entries(TEXTS)) {
+    // tapping a text field puts the caret at the end (to delete and type a new one right away);
+    // only the first tap, so you can still tap inside the text to move the caret
+    const el = document.getElementById(id);
+    let fresh = false;
+    const toEnd = () => { const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* old browsers */ } };
+    el.addEventListener('focus', () => { fresh = true; setTimeout(toEnd, 0); });
+    el.addEventListener('pointerup', () => { if (fresh) setTimeout(toEnd, 0); });
+    el.addEventListener('click', () => { if (fresh) { fresh = false; setTimeout(toEnd, 0); } });
+    el.addEventListener('blur', () => { fresh = false; });
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = e.target.value;
       store.set('bike', params);
