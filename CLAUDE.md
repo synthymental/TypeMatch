@@ -72,7 +72,8 @@ Measured on the owner's iPhone: GPU, ~18 detections/s at ~48 ms, 60 fps drawing.
 
 An original game in the trial-bike genre (don't copy any existing game's name, levels or look).
 `game.js` + matter.js 0.19.0; the bike and the rider are drawn as letters on a canvas (wheels =
-one glyph, frame / rider = words along the bones), black bg + white line or the inverse (◐).
+one glyph, frame / rider = words along the bones), ◐ cycles `THEMES`: black + white, grey
+(#8e8e8e on #2e2e2e, after a book-title picture the owner liked), white + black.
 Loaded as `game.js?v=N` in `ride/index.html`: **bump `v` with every change to game.js** (an iPhone
 once showed the new page with the old script). Portrait phones are the main way to play (closer
 view, `S = W / 440`; landscape `min(W / 900, H / 530)`, then × the zoom slider in the top bar,

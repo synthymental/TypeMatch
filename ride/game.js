@@ -26,7 +26,14 @@
 
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
+  // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black
+  const THEMES = {
+    dark: { fg: '#fff', bg: '#000', bar: 'rgba(255,255,255,0.25)' },
+    grey: { fg: '#8e8e8e', bg: '#2e2e2e', bar: 'rgba(142,142,142,0.3)' },
+    light: { fg: '#000', bg: '#fff', bar: 'rgba(0,0,0,0.2)' },
+  };
   let theme = store.get('theme', 'dark');
+  if (!THEMES[theme]) theme = 'dark';
   let seed = 1;                                  // the first track is always the same one
 
   // ---------------------------------------------------------------- canvas
@@ -549,12 +556,11 @@
   }
 
   function colors() {
-    const dark = theme === 'dark';
-    return { dark, fg: dark ? '#fff' : '#000', bg: dark ? '#000' : '#fff' };
+    return THEMES[theme];
   }
 
   function render() {
-    const { dark, fg, bg } = colors();
+    const { fg, bg, bar } = colors();
     const vx = W / 2, vy = H * (H > W ? 0.6 : 0.56), Z = S;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = bg;
@@ -584,7 +590,7 @@
 
     // progress bar along the bottom edge
     const prog = Math.max(0, Math.min(1, bike.chassis.position.x / track.finishX));
-    ctx.fillStyle = dark ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.2)';
+    ctx.fillStyle = bar;
     ctx.fillRect(0, H - 3, W, 3);
     ctx.fillStyle = fg;
     ctx.fillRect(0, H - 3, W * prog, 3);
@@ -682,11 +688,13 @@
   document.getElementById('btn-track').addEventListener('click', newTrack);
 
   function applyTheme() {
-    document.body.style.background = theme === 'dark' ? '#000' : '#fff';
-    document.body.classList.toggle('light', theme !== 'dark');
+    document.body.style.background = THEMES[theme].bg;
+    document.body.classList.toggle('light', theme === 'light');
+    document.body.classList.toggle('grey', theme === 'grey');
   }
   document.getElementById('btn-theme').addEventListener('click', () => {
-    theme = theme === 'dark' ? 'light' : 'dark';
+    const names = Object.keys(THEMES);
+    theme = names[(names.indexOf(theme) + 1) % names.length];
     store.set('theme', theme);
     applyTheme();
   });
