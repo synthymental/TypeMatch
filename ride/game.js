@@ -685,11 +685,9 @@
   }
 
   // start / finish: a chequered strip lying on the road at x (3 squares wide, as many deep as the
-  // road), and the word painted on the road next to it like the road text: the letters fill the
-  // road's depth and are stretched along it. after = the word comes after the strip (START),
-  // otherwise before it (FINISH, read while riding up to it). Lines have no road surface: there
-  // the strip lies back from the line at the default angle, 90 deep.
-  function drawFlag(x, label, col, Z, after) {
+  // road; no words, owner's wish). Lines have no road surface: there the strip lies back from the
+  // line at the default angle, 90 deep.
+  function drawFlag(x, col, Z) {
     updateDepth();
     const lines = params.trackStyle === 'lines';
     const a = ((lines ? DEFAULTS.roadAngle : params.roadAngle) * Math.PI) / 180;
@@ -703,12 +701,8 @@
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.lineTo(r.x, r.y); ctx.lineTo(s.x, s.y); ctx.closePath();
     };
     const rows = Math.max(3, Math.min(40, Math.round(len / 12))), cell = Math.max(6, len / rows), w = cell * 3;
-    // the word: as tall as the road is deep (like the road text), stretched 1.4× along the road
-    ctx.font = fontCSS(800, len * 1.15);
-    const stretch = 1.4, tw = ctx.measureText(label).width * stretch, gap = cell;
-    const u0 = after ? w + gap : -gap - tw;
-    if (params.trackStyle === 'text') {            // clear the road text under the strip and the word
-      quad(Math.min(0, u0) - gap / 2, Math.max(w, u0 + tw) + gap / 2, 0, 1);
+    if (params.trackStyle === 'text') {            // clear the road text under the strip and a bit around
+      quad(-cell / 2, w + cell / 2, 0, 1);
       ctx.fillStyle = col.bg;
       ctx.fill();
     }
@@ -727,11 +721,6 @@
     ctx.strokeStyle = col.road;
     ctx.lineWidth = 2 / Z;
     ctx.stroke();
-    ctx.save();
-    const o = at(u0, 0);
-    ctx.transform(stretch, 0, -D.x / len, -D.y / len, o.x, o.y);
-    ctx.fillText(label, 0, -len * 0.08);
-    ctx.restore();
   }
 
   // just in front of the front wheel at the start, so it is seen from the first frame
@@ -758,9 +747,9 @@
     ctx.translate(-camX, -camY);
     drawTrack(camX - vx / Z - 60, camX + (W - vx) / Z + 60, Z, colors());
 
-    // start and finish: a chequered strip across the road, its name stretched along it
-    drawFlag(START_FLAG(), 'START', colors(), Z, true);
-    drawFlag(track.finishX, 'FINISH', colors(), Z, false);
+    // start and finish: a chequered strip across the road
+    drawFlag(START_FLAG(), colors(), Z);
+    drawFlag(track.finishX, colors(), Z);
 
     drawBike(colors());
     ctx.restore();

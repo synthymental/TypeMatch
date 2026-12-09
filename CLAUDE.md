@@ -87,8 +87,8 @@ under it, tilt clamped to ±0.6 (`roadText()`; before, letters were clipped per 
 chopped them up or stood them on end — the owner saw it as "the track breaks").
 Physics stays on the front line in every look.
 Start / finish (`drawFlag()`): a chequered strip lying on the road (3 squares wide, as deep as the road; in
-Lines 90 deep at the default angle), the word painted on the road beside it like the road text,
-stretched 1.4× (START after its strip, just in front of the front wheel; FINISH before its strip).
+Lines 90 deep at the default angle), the start one just in front of the front wheel. No START / FINISH
+words (they were painted beside the strips for a while; the owner had them removed).
 Letters: `FONTS` = Inter = "grotesk" (the default again since Dec 2026, owner's wish) and the blackletter
 UnifrakturMaguntia (was the default for a while; Grenze Gotisch and Pirata One were tried and dropped),
 chosen under "letters" (`params.font`).
