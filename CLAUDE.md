@@ -89,8 +89,9 @@ Physics stays on the front line in every look.
 Start / finish (`drawFlag()`): a chequered strip lying on the road (3 squares wide, as deep as the road; in
 Lines 90 deep at the default angle), the word painted on the road beside it like the road text,
 stretched 1.4× (START after its strip, just in front of the front wheel; FINISH before its strip).
-Letters are blackletter by default: `FONTS` = UnifrakturMaguntia (default) and Inter = "grotesk"
-(Grenze Gotisch and Pirata One were tried and dropped), chosen under "letters" (`params.font`).
+Letters: `FONTS` = Inter = "grotesk" (the default again since Dec 2026, owner's wish) and the blackletter
+UnifrakturMaguntia (was the default for a while; Grenze Gotisch and Pirata One were tried and dropped),
+chosen under "letters" (`params.font`).
 Colour test (in the panel under "Advanced"): rider, bike, wheels, road, background
 pickers → `custom` (localStorage `ride.colors`), overrides the theme; Reset or ◐ drop it; Copy puts
 the five hex values in the clipboard. Metrics and wheel hulls are cached per font and measured again when it loads.
@@ -105,7 +106,7 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
   Tracks from text (every letter = a piece of road, the road text as the seed) were tried in Dec 2026
   and rolled back: the owner found the text-made tracks worse than the random ones. The road text
-  only decorates; "new track" = a random seed. Settings `v: 2` (migration: old saves switch to Text).
+  only decorates; "new track" = a random seed. Settings `v: 3` (migrations: v2 old saves switch to Text, v3 to the grotesk).
 - wheels: one letter (drawn as big as the wheel) or a word up to 12 letters (`paintWheel()`: the
   letters around the rim, tops outward). The collision shape is the convex hull of what
   paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a

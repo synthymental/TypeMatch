@@ -11,10 +11,10 @@
     wheelF: 24, wheelR: 24, base: 100, susp: 14, // front / rear wheel radius, wheelbase, suspension
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
-    font: 'fraktur',                             // a key of FONTS
+    font: 'grotesk',                             // a key of FONTS
     // the road: text / blocks / lines, and its text
     trackStyle: 'text', tTrack: 'RIDE THE LINE · ',
-    v: 2,                                        // settings version (see the migration below)
+    v: 3,                                        // settings version (see the migrations below)
     roadDepth: 58, roadAngle: 38, roadOffset: 0, // blocks / text: how deep, at what angle, and how
                                                  // far the slab slides under the bike (% of depth)
   };
@@ -31,23 +31,27 @@
     set(k, v) { try { localStorage.setItem('ride.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
   };
 
-  // the letters' typeface: blackletter by default (free Google Fonts), Inter = the grotesk.
+  // the letters' typeface: Inter (the grotesk) by default, or the blackletter UnifrakturMaguntia.
   // fixed = the font has one weight only (use it instead of the bold/semibold asked for)
   const FONTS = {
     fraktur: { family: 'UnifrakturMaguntia, serif', fixed: 400 },
     grotesk: { family: 'Inter, Arial, sans-serif', fixed: 0 },
   };
   function fontCSS(weight, size) {
-    const f = FONTS[params.font] || FONTS.fraktur;
+    const f = FONTS[params.font] || FONTS.grotesk;
     return `${f.fixed || weight} ${size}px ${f.family}`;
   }
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (!FONTS[params.font]) params.font = DEFAULTS.font;   // fonts that were dropped
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
-  if ((store.get('bike', {}).v || 1) < 2) {      // v2: text is the default road look
+  const savedV = store.get('bike', {}).v || 1;   // the version in DEFAULTS too, so "Defaults" keeps it
+  if (savedV < 2) {                              // v2: text is the default road look
     if (params.tShape && params.tShape.trim()) params.tTrack = params.tShape;
     params.trackStyle = 'text';
-    params.v = 2;                                // (also in DEFAULTS, so "Defaults" keeps it)
+  }
+  if (savedV < 3) {                              // v3: the grotesk is the default font
+    params.font = 'grotesk';
+    params.v = 3;
     store.set('bike', params);
   }
   delete params.tShape;                          // a track-from-a-phrase field, tried and dropped
