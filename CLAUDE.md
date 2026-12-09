@@ -100,16 +100,12 @@ view, `S = W / 440`; landscape `min(W / 900, H / 530)`, then × the zoom slider 
 60–160 %, saved as `ride.zoom`); no "turn the phone" hint any more.
 Camera: `camX = bike x + look` (only the look-ahead and the height are smoothed, the height is
 clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave the frame.
-- tracks: `makeTrack(seed, phrase)`, STRAIGHT LINES ONLY (owner's wish): straight ramp + drop, zigzag
+- tracks: `makeTrack(seed)`, STRAIGHT LINES ONLY (owner's wish): straight ramp + drop, zigzag
   bumps, short step-up ramps, cliffs, straight slopes up / down then flat; slopes ≤ ~29°. Ground = quads extruded straight DOWN (extruding along
   the normal made invisible walls at steep drops). Best time per seed in localStorage.
-  THE ROAD TEXT IS THE SEED (owner's wish; `params.tTrack`, top of the "track" block, used in every
-  look; '' = a random track from `seed`): every letter is one piece of
-  road (code point % 6 → jump, bumps, step, cliff, up, down; a space = flat), repeated to the end;
-  sizes come from `rng(hashText(phrase))` (FNV-1a, case ignored), so the same phrase = the same
-  track. Slopes / cliffs turn around beyond ±450 px. Best time per phrase (`best.t<hash>`); "new
-  track" puts in 2–3 random `WORDS` + " · ". Settings `v: 2` (migration: old saves switch to text;
-  the short-lived `tShape` field went into the road text). Bot check: 8 phrases finished, gas alone crashes on all.
+  Tracks from text (every letter = a piece of road, the road text as the seed) were tried in Dec 2026
+  and rolled back: the owner found the text-made tracks worse than the random ones. The road text
+  only decorates; "new track" = a random seed. Settings `v: 2` (migration: old saves switch to Text).
 - wheels: one letter (drawn as big as the wheel) or a word up to 12 letters (`paintWheel()`: the
   letters around the rim, tops outward). The collision shape is the convex hull of what
   paintWheel draws (`letterHull()`: drawn on a small canvas, ≤ 28 corners) — "O" rolls, "H" is a

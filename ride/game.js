@@ -12,8 +12,7 @@
     arms: 44, legs: 42, body: 34, head: 11,      // rider
     tWheel: 'O', tHead: 'o', tFrame: 'RIDE', tRider: 'YOU',
     font: 'fraktur',                             // a key of FONTS
-    // the road: text / blocks / lines, and its text. The text is also the track's seed: every letter
-    // is a piece of road, so the same text = the same track ('' = a random track)
+    // the road: text / blocks / lines, and its text
     trackStyle: 'text', tTrack: 'RIDE THE LINE · ',
     v: 2,                                        // settings version (see the migration below)
     roadDepth: 58, roadAngle: 38, roadOffset: 0, // blocks / text: how deep, at what angle, and how
@@ -45,13 +44,13 @@
   let params = { ...DEFAULTS, ...store.get('bike', {}) };
   if (!FONTS[params.font]) params.font = DEFAULTS.font;   // fonts that were dropped
   if (params.wheel) { params.wheelF = params.wheelR = params.wheel; delete params.wheel; }  // one size before
-  if ((store.get('bike', {}).v || 1) < 2) {      // v2: the road text shapes the track, text is the default look
+  if ((store.get('bike', {}).v || 1) < 2) {      // v2: text is the default road look
     if (params.tShape && params.tShape.trim()) params.tTrack = params.tShape;
     params.trackStyle = 'text';
     params.v = 2;                                // (also in DEFAULTS, so "Defaults" keeps it)
     store.set('bike', params);
   }
-  delete params.tShape;                          // the separate phrase field (it is the road text now)
+  delete params.tShape;                          // a track-from-a-phrase field, tried and dropped
   // ◐ cycles through these: black + white, grey on grey (like an old book title), white + black,
   // pink on blue and grey on black with a red road (the last two picked by the owner in the colour test)
   const mono = (bg, fg) => ({ bg, road: fg, rider: fg, bike: fg, wheels: fg });
@@ -98,64 +97,37 @@
     };
   }
 
-  // a phrase → a number (the same phrase always gives the same track)
-  function hashText(s) {
-    let h = 2166136261;
-    for (const ch of s.toUpperCase()) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); }   // "ride" = "RIDE"
-    return 1 + ((h >>> 0) % 1000000);
-  }
-
-  // Random track from a seed, or, with a phrase, a track spelled by it: every letter is one
-  // piece of road (its code picks which: jump, bumps, step up, cliff, slope up, slope down),
-  // a space is a flat stretch; the phrase repeats until the track is long enough. The sizes
-  // still vary, but from the phrase itself, so the same words always give the same track.
-  const KINDS = ['jump', 'bumps', 'step', 'cliff', 'up', 'down'];
-  function makeTrack(seedValue, phrase = '') {
-    const chars = [...phrase.toUpperCase()];
-    const fromText = phrase.trim().length > 0;
-    const rnd = rng((fromText ? hashText(phrase) : seedValue) * 7919 + 13);
-    let ci = 0;
+  function makeTrack(seedValue) {
+    const rnd = rng(seedValue * 7919 + 13);
     const pts = [];
     let x = -500, y = 0;
     const add = (px, py) => { pts.push({ x: px, y: py }); x = px; y = py; };
     add(-500, 0);
     add(450, 0);                                         // flat start
     while (x < TRACK_LENGTH) {
+      const r = rnd();
       const pull = Math.max(-1, Math.min(1, y / 350));   // drift back toward the start height
-      let kind;
-      if (fromText) {
-        const ch = chars[ci++ % chars.length];
-        if (!ch.trim()) { add(x + 60 + rnd() * 60, y); continue; }   // a space: flat
-        kind = KINDS[ch.codePointAt(0) % KINDS.length];
-        // do not climb or fall forever: turn a slope / cliff around far from the start height
-        if (kind === 'up' && y < -450) kind = 'down';
-        else if ((kind === 'down' || kind === 'cliff') && y > 450) kind = 'up';
-      } else {
-        const r = rnd();
-        kind = r < 0.16 ? 'jump' : r < 0.27 ? 'bumps' : r < 0.35 ? 'step' : r < 0.42 ? 'cliff'
-          : rnd() < 0.5 + pull * 0.4 ? 'up' : 'down';
-      }
       // only straight lines: every feature is a few straight segments
-      if (kind === 'jump') {                                    // a straight ramp and a drop: a jump
+      if (r < 0.16) {                                    // a straight ramp and a drop: a jump
         const len = 140 + rnd() * 100, h = Math.min(40 + rnd() * 70, len * 0.5);   // ≤ ~27°
         add(x + len, y - h);
         add(x + 22, y + h * (0.8 + 0.8 * rnd()));
         add(x + 140, y);
-      } else if (kind === 'bumps') {                     // small bumps
+      } else if (r < 0.27) {                             // small bumps
         const n = 3 + Math.floor(rnd() * 4), w = 28 + rnd() * 18, hb = 9 + rnd() * 12;
         for (let i = 0; i < n; i++) { add(x + w / 2, y - hb); add(x + w / 2, y + hb); }
-      } else if (kind === 'step') {                      // a step up
+      } else if (r < 0.35) {                             // a step up
         const h = 12 + rnd() * 18;                       // a short steep ramp, not a wall: a wheel
         add(x + h * 1.3, y - h);                         // cannot roll up a vertical step
         add(x + 110, y);
-      } else if (kind === 'cliff') {                     // a cliff down
+      } else if (r < 0.42) {                             // a cliff down
         const h = 80 + rnd() * 90;
         add(x + 60, y);
         add(x + 14, y + h);
         add(x + 160, y);
       } else {                                           // a straight slope up or down, then flat
         const len = 180 + rnd() * 300;
-        const dy = Math.min(40 + rnd() * 160, len * 0.55) * (kind === 'up' ? -1 : 1);   // ≤ ~29°
+        const dy = Math.min(40 + rnd() * 160, len * 0.55) * (rnd() < 0.5 + pull * 0.4 ? -1 : 1);   // ≤ ~29°
         add(x + len, y + dy);
         add(x + 50 + rnd() * 130, y);
       }
@@ -354,7 +326,7 @@
     engine.positionIterations = 10;
     engine.velocityIterations = 10;
     engine.constraintIterations = 6;
-    track = makeTrack(seed, params.tTrack);
+    track = makeTrack(seed);
     Composite.add(engine.world, groundBodies(track.pts));
     const g = geometry(params), maxR = Math.max(wheelShape(params, params.wheelR).maxR, wheelShape(params, params.wheelF).maxR);
     bike = buildBike(120, -(g.rest + maxR) - 3);
@@ -490,7 +462,7 @@
 
   function finish() {
     finished = true;
-    const key = params.tTrack.trim() ? 'best.t' + hashText(params.tTrack) : 'best.' + seed;
+    const key = 'best.' + seed;
     const best = store.get(key, null);
     const isBest = best == null || runTime < best;
     if (isBest) store.set(key, runTime);
@@ -881,18 +853,8 @@
     if (act === 'track') newTrack();
   });
 
-  // "new track" = a new road text (the text is the seed): two or three random words
-  const WORDS = ['RIDE', 'LINE', 'ROAD', 'FAST', 'SLOW', 'NIGHT', 'STONE', 'WIND', 'FIRE', 'GHOST', 'METAL',
-    'NOISE', 'LETTER', 'SIGNAL', 'HEAVY', 'WILD', 'ECHO', 'DUST', 'NEON', 'IRON', 'STORM', 'GLASS', 'SMOKE',
-    'BLACK', 'WHITE', 'GOLD', 'RUST', 'HOLLOW', 'MOON', 'SALT', 'RIVER', 'CROWN', 'ZERO', 'VELVET', 'THUNDER'];
   function newTrack() {
-    const pick = () => WORDS[Math.floor(Math.random() * WORDS.length)];
-    const n = Math.random() < 0.5 ? 2 : 3, words = [];
-    while (words.length < n) { const w = pick(); if (!words.includes(w)) words.push(w); }
-    params.tTrack = words.join(' ') + ' · ';
-    seed = 1 + Math.floor(Math.random() * 1e6);  // used only if the text is empty
-    store.set('bike', params);
-    syncUI();
+    seed = 1 + Math.floor(Math.random() * 1e6);
     startRun();
   }
   document.getElementById('btn-restart').addEventListener('click', () => startRun());
@@ -987,7 +949,7 @@
     document.getElementById(id).addEventListener('input', (e) => {
       params[k] = e.target.value;
       store.set('bike', params);
-      if (k === 'tWheel' || k === 'tTrack') startRun();   // a new wheel shape / a new track
+      if (k === 'tWheel') startRun();   // a new letter = a new wheel shape
     });
   }
   function setPanel(open) {
