@@ -138,14 +138,19 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
 `weld.js` (plain script, no libraries), loaded as `weld.js?v=N`: **bump `v` with every change**.
 Two canvases: `#plate` keeps what stays (metal, heat tint, cooled beads, spatter) and is the PNG;
 `#fx` is redrawn every frame (glowing hot dabs that cool over "Cooling time", arc light, sparks).
-A bead = overlapping round dabs (`dab()`, sprites per `MATERIALS` entry, 8 heat tints); each new
-dab covers the front of the last, so the visible rims are the ripples. Under each dab a heat-tint
-sprite is stamped with `multiply`. Hand: slow = wide and hot, holding still grows the puddle.
+The weld is a HEIGHT MAP (owner's wish: beads must fuse, not look like stacked circles):
+`deposit()` melts what is under the pool (local smoothing), adds a dome with a smooth union
+(crossing beads fuse with a fillet) and, every `rippleK()` × r of travel, a ripple arc behind the
+pool. `render()` lights `hm` (normals, specular, valley darkening, contact shadow) over `bg`
+(metal + heat tint) in the dirty rectangle only. `tm` = heat per pixel, `nm` = fixed noise:
+oxide colour patches on the bead (`lut`) and patchy heat tint (3 haz sprites, alpha by noise).
+Hand drift (`noise1`), breathing width and `torch.kink`: a jerk of the hand (or a rare random
+one) throws the bead aside and it drifts back. Spatter = tiny domes (`blob()`).
 Weave straight / zigzag / loops = offset across the travel. Text: drawn into a half-size mask,
 then bead = Zhang–Suen thinning → `trace()` → `prune()` spurs → `join()` → RDP + Chaikin;
 outline = the mask edge thinned the same way; fill = back-and-forth rows per letter. `order()`
 picks the nearest next stroke. Formats 4:5 / 1:1 / 9:16 / 16:9 / 3:4 (1500 × 2000); `K` scales
-sizes to the 1080 px basis. Undo keeps 8 copies of the plate. `window.__weld` for tests.
+sizes to the 1080 px basis. Undo keeps 6 copies (bg + hm + tm). `window.__weld` for tests.
 
 ## Main page heading (`assets/heat-title.js`)
 

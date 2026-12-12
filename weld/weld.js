@@ -33,7 +33,7 @@
     steel: {
       plate: { base: [140, 144, 149], streaks: 0.4, blotch: 0.08, grain: 0.05 },
       bead: { base: [150, 152, 156], hi: [246, 247, 248], lo: [58, 58, 64] },
-      ramp: [[170, 170, 172], [215, 190, 135], [190, 140, 95], [130, 115, 160], [110, 130, 170]], tint: 0.32,
+      ramp: [[170, 170, 172], [215, 190, 135], [190, 140, 95], [130, 115, 160], [110, 130, 170]], tint: 0.45,
       haz: RAINBOW, hazOp: 'multiply', hazGain: 1.0, spatter: 1,
     },
     stainless: {
@@ -82,7 +82,7 @@
 
   const torch = {
     on: false, x: 0, y: 0, carry: 0, travel: 0, r: 8, ux: 1, uy: 0,
-    vx: 0, vy: 0, speed: 0, lastMove: 0, lastPuddle: 0, dwell: 0, fxX: 0, fxY: 0, auto: false,
+    vx: 0, vy: 0, speed: 0, lastMove: 0, lastPuddle: 0, dwell: 0, fxX: 0, fxY: 0, auto: false, nextRidge: 0, kink: 0,
   };
   let hot = [];                            // recent dabs, still glowing: {x, y, r, t}
   let sparks = [];
@@ -156,8 +156,7 @@
   }
 
   // ---------------------------------------------------------------- sprites
-  const S = 128;      // sprite size; the dab circle has radius 0.4 S
-  const TINTS = 8;    // bead colours from cool (fast) to hot (slow)
+  const S = 128;      // sprite size
   const GLOWS = 24;   // glow colours from white hot to dark red
 
   function rampColor(ramp, t) {
@@ -165,32 +164,11 @@
     return mix(ramp[i], ramp[i + 1], f - i);
   }
 
-  function beadSprite(heat) {
-    const b = mat.bead, c = makeCanvas(S, S), g = c.getContext('2d');
-    const cx = S / 2, cy = S / 2, R = S * 0.4;
-    const tint = rampColor(mat.ramp, heat), amt = mat.tint * (0.35 + heat * 0.65);
-    const base = mix(b.base, tint, amt), lo = mix(b.lo, tint, amt * 0.3), hi = mix(mix(b.hi, b.base, 0.3), tint, amt * 0.25);
-    // contact shadow just outside the rim (also darkens the older bead next to the new rim = deeper ripples)
-    let gr = g.createRadialGradient(cx + R * 0.06, cy + R * 0.1, R * 0.82, cx, cy, R * 1.25);
-    gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.25, 0, Math.PI * 2); g.fill();
-    // the dome, lit from the top left
-    gr = g.createRadialGradient(cx - R * 0.38, cy - R * 0.42, R * 0.04, cx, cy, R);
-    gr.addColorStop(0, rgb(hi)); gr.addColorStop(0.22, rgb(mix(hi, base, 0.5)));
-    gr.addColorStop(0.6, rgb(base)); gr.addColorStop(0.9, rgb(mix(base, lo, 0.55))); gr.addColorStop(1, rgb(lo));
-    g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
-    // a light ridge inside the rim, dark lip on the rim
-    g.lineWidth = R * 0.1; g.strokeStyle = rgb(hi, 0.16);
-    g.beginPath(); g.arc(cx, cy, R * 0.86, Math.PI * 0.9, Math.PI * 1.9); g.stroke();
-    g.lineWidth = R * 0.05; g.strokeStyle = rgb(mix(lo, [0, 0, 0], 0.3), 0.32);
-    g.beginPath(); g.arc(cx, cy, R * 0.97, 0, Math.PI * 2); g.stroke();
-    return c;
-  }
-
-  function hazSprite() {
+  // heat tint around the bead; three variants with the colour rings a bit closer / further
+  function hazSprite(scale) {
     const c = makeCanvas(S, S), g = c.getContext('2d');
     const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
-    for (const [p, col] of mat.haz) gr.addColorStop(p, rgb(col, p >= 1 ? 0 : 1));
+    for (const [p, col] of mat.haz) gr.addColorStop(p >= 1 ? 1 : clamp(p * scale, 0, 0.99), rgb(col, p >= 1 ? 0 : 1));
     g.fillStyle = gr; g.fillRect(0, 0, S, S);
     return c;
   }
@@ -207,44 +185,188 @@
     return c;
   }
 
-  function spatterSprite() {
-    const b = mat.bead, c = makeCanvas(32, 32), g = c.getContext('2d');
-    let gr = g.createRadialGradient(16, 17, 6, 16, 16, 15);
-    gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-    gr = g.createRadialGradient(13, 12, 1, 16, 16, 9);
-    gr.addColorStop(0, rgb(b.hi)); gr.addColorStop(0.5, rgb(b.base)); gr.addColorStop(1, rgb(b.lo));
-    g.fillStyle = gr; g.beginPath(); g.arc(16, 16, 9, 0, Math.PI * 2); g.fill();
-    return c;
-  }
-
+  let lut = [];   // bead colour by heat (0 … 1), 64 steps
   function buildSprites() {
     sprites = {
-      bead: Array.from({ length: TINTS }, (_, i) => beadSprite(i / (TINTS - 1))),
-      haz: hazSprite(),
+      haz: [0.82, 1, 1.18].map(hazSprite),
       glow: Array.from({ length: GLOWS }, (_, i) => glowSprite(i / (GLOWS - 1))),
-      spatter: spatterSprite(),
     };
+    lut = Array.from({ length: 64 }, (_, i) => {
+      const t = i / 63;
+      return mix(mat.bead.base, rampColor(mat.ramp, t), clamp(mat.tint * 1.7 * t, 0, 0.9));
+    });
+  }
+
+  // ---------------------------------------------------------------- the metal model
+  // The weld is a height map, not a pile of circles: every dab melts what is under the pool,
+  // flows into it with a smooth union (so crossing beads fuse), and leaves a ripple arc behind
+  // where the pool freezes. hm = height, tm = how hot the metal got (oxide colour),
+  // nm = a fixed noise field that makes the heat colours patchy. The visible plate = bg (metal +
+  // heat tint, drawn with 2D) lit with the normals of hm; only the changed rectangle is redrawn.
+  const bgc = makeCanvas(1, 1), bg = bgc.getContext('2d', { willReadFrequently: true });
+  let hm = new Float32Array(1), tm = new Float32Array(1), nm = new Float32Array(1);
+  let dirty = null;
+
+  function markDirty(x0, y0, x1, y1) {
+    x0 = Math.max(1, Math.floor(x0)); y0 = Math.max(1, Math.floor(y0));
+    x1 = Math.min(W - 2, Math.ceil(x1)); y1 = Math.min(H - 2, Math.ceil(y1));
+    if (x1 < x0 || y1 < y0) return;
+    if (!dirty) dirty = [x0, y0, x1, y1];
+    else { dirty[0] = Math.min(dirty[0], x0); dirty[1] = Math.min(dirty[1], y0); dirty[2] = Math.max(dirty[2], x1); dirty[3] = Math.max(dirty[3], y1); }
+  }
+
+  function noiseField(cell) {
+    const gw = Math.ceil(W / cell) + 2, gh = Math.ceil(H / cell) + 2;
+    const g = Float32Array.from({ length: gw * gh }, Math.random);
+    return (x, y) => {
+      const fx = x / cell, fy = y / cell, ix = fx | 0, iy = fy | 0;
+      let tx = fx - ix, ty = fy - iy;
+      tx = tx * tx * (3 - 2 * tx); ty = ty * ty * (3 - 2 * ty);
+      const a = g[iy * gw + ix], b = g[iy * gw + ix + 1], c = g[(iy + 1) * gw + ix], d = g[(iy + 1) * gw + ix + 1];
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+  }
+  function buildNoise() {
+    nm = new Float32Array(W * H);
+    const a = noiseField(90 * K), b = noiseField(26 * K), c = noiseField(8 * K);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) nm[y * W + x] = a(x, y) * 0.55 + b(x, y) * 0.3 + c(x, y) * 0.15;
+  }
+  const noiseAt = (x, y) => nm[clamp(y | 0, 0, H - 1) * W + clamp(x | 0, 0, W - 1)];
+
+  const N1 = Array.from({ length: 256 }, Math.random);
+  function noise1(t) {
+    const i = Math.floor(t), f = t - i, s = f * f * (3 - 2 * f);
+    return lerp(N1[i & 255], N1[(i + 1) & 255], s);
+  }
+
+  // add a dome of molten metal (radius r) at (x, y)
+  function deposit(x, y, r, heat, ux, uy, ridge) {
+    const hgt = r * 0.4, R2 = r * r;
+    const x0 = Math.max(1, Math.floor(x - r - 1)), x1 = Math.min(W - 2, Math.ceil(x + r + 1));
+    const y0 = Math.max(1, Math.floor(y - r - 1)), y1 = Math.min(H - 2, Math.ceil(y + r + 1));
+    // the pool melts what is already there: old ripples and edges under it flow together
+    const m2 = R2 * 0.55;
+    for (let yy = y0; yy <= y1; yy++) {
+      const dy = yy - y;
+      for (let xx = x0; xx <= x1; xx++) {
+        const dx = xx - x, d2 = dx * dx + dy * dy;
+        if (d2 > m2) continue;
+        const i = yy * W + xx, h0 = hm[i];
+        if (h0 <= 0) continue;
+        const avg = (hm[i - 1] + hm[i + 1] + hm[i - W] + hm[i + W]) * 0.25;
+        hm[i] = h0 + (avg - h0) * 0.6;
+      }
+    }
+    for (let yy = y0; yy <= y1; yy++) {
+      const dy = yy - y;
+      for (let xx = x0; xx <= x1; xx++) {
+        const dx = xx - x, d2 = dx * dx + dy * dy;
+        if (d2 >= R2) continue;
+        const i = yy * W + xx, a = hm[i];
+        const dome = hgt * Math.sqrt(1 - d2 / R2);
+        // smooth union: a fillet where the new metal meets the old one
+        const k = 0.6 * Math.min(a, dome);
+        let nh = Math.max(a, dome);
+        if (k > 0.01) { const q = Math.max(k - Math.abs(a - dome), 0) / k; nh += q * q * k * 0.25; }
+        hm[i] = nh;
+        const w = dome / hgt;
+        tm[i] += (heat - tm[i]) * w * w;
+        // the edge of the pool where it freezes: a ripple arc behind the torch
+        if (ridge) {
+          const rho = Math.sqrt(d2), proj = -(dx * ux + dy * uy) / (rho || 1);
+          if (proj > 0) {
+            const e = (rho - 0.8 * r) / (0.14 * r);
+            hm[i] += Math.exp(-e * e) * Math.pow(proj, 1.5) * hgt * 0.085 * ridge;
+          }
+        }
+      }
+    }
+  }
+
+  // a spatter drop: a tiny bead of its own
+  function blob(x, y, r) {
+    const x0 = Math.max(1, Math.floor(x - r)), x1 = Math.min(W - 2, Math.ceil(x + r));
+    const y0 = Math.max(1, Math.floor(y - r)), y1 = Math.min(H - 2, Math.ceil(y + r));
+    for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) {
+      const d2 = (xx - x) ** 2 + (yy - y) ** 2;
+      if (d2 >= r * r) continue;
+      const i = yy * W + xx, h = r * 0.75 * Math.sqrt(1 - d2 / (r * r));
+      if (h > hm[i]) { hm[i] = h; tm[i] = 0.15; }
+    }
+    markDirty(x - r - 4 * K, y - r - 4 * K, x + r + 4 * K, y + r + 4 * K);
+  }
+
+  // light from the top left, a little toward the viewer
+  const LV = (() => { const v = [-0.5, -0.62, 0.6], l = Math.hypot(...v); return v.map((c) => c / l); })();
+  const HV = (() => { const v = [LV[0], LV[1], LV[2] + 1], l = Math.hypot(...v); return v.map((c) => c / l); })();
+
+  function render() {
+    if (!dirty) return;
+    const [x0, y0, x1, y1] = dirty;
+    dirty = null;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const img = bg.getImageData(x0, y0, w, h), d = img.data;
+    const sx = Math.max(1, Math.round(2 * K)), sy = Math.max(1, Math.round(3 * K));
+    const hi = mat.bead.hi, inv = 1 / K;
+    for (let yy = 0; yy < h; yy++) {
+      const y = y0 + yy;
+      for (let xx = 0; xx < w; xx++) {
+        const x = x0 + xx, i = y * W + x, o = (yy * w + xx) * 4;
+        const hv = hm[i];
+        // contact shadow, cast toward the bottom right
+        const xs = x - sx, ys = y - sy;
+        const sh = xs >= 0 && ys >= 0 ? hm[ys * W + xs] - hv : 0;
+        const shade = 1 - clamp(sh * 0.07 * inv, 0, 0.55);
+        let r0 = d[o] * shade, g0 = d[o + 1] * shade, b0 = d[o + 2] * shade;
+        if (hv > 0.02) {
+          const gx = (hm[i + 1] - hm[i - 1]) * 0.5, gy = (hm[i + W] - hm[i - W]) * 0.5;
+          const nl = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+          const nx = -gx * nl, ny = -gy * nl, nz = nl;
+          const diff = Math.max(0, nx * LV[0] + ny * LV[1] + nz * LV[2]);
+          const sd = Math.max(0, nx * HV[0] + ny * HV[1] + nz * HV[2]);
+          const spec = Math.pow(sd, 22);
+          // valleys between ripples and fused beads stay a bit darker
+          const lap = hm[i - 1] + hm[i + 1] + hm[i - W] + hm[i + W] - 4 * hv;
+          const ao = 1 - clamp(lap * 0.6, 0, 0.45);
+          const t = clamp(tm[i] * 0.7 + (nm[i] - 0.5) * 1.5 + 0.1, 0, 1);
+          const col = lut[(t * 63) | 0];
+          const lit = (0.3 + 0.85 * diff) * ao;
+          const a = clamp(hv * 1.6, 0, 1);
+          r0 += (col[0] * lit + hi[0] * spec * 0.9 - r0) * a;
+          g0 += (col[1] * lit + hi[1] * spec * 0.9 - g0) * a;
+          b0 += (col[2] * lit + hi[2] * spec * 0.9 - b0) * a;
+        }
+        d[o] = r0; d[o + 1] = g0; d[o + 2] = b0;
+      }
+    }
+    pg.putImageData(img, x0, y0);
+  }
+  function renderAll() {
+    pg.globalCompositeOperation = 'source-over';
+    pg.drawImage(bgc, 0, 0);
+    dirty = null;
+    markDirty(1, 1, W - 2, H - 2);
+    render();
   }
 
   // ---------------------------------------------------------------- welding
   const baseR = () => (+ui.width.value / 2) * K;
-  const spacingK = () => lerp(0.12, 0.75, (+ui.ripple.value - 1) / 99);   // dab spacing / radius
-  const coolTime = () => +ui.cool.value / 10;                              // seconds
+  const rippleK = () => lerp(0.22, 1.1, (+ui.ripple.value - 1) / 99);   // distance between ripples / radius
+  const coolTime = () => +ui.cool.value / 10;                           // seconds
+  const STEP = 0.2;                                                     // dab spacing / radius
 
-  // lay one dab: haz tint first (under), then the bead, then remember it as hot
-  function dab(x, y, r, heat, glow = true) {
-    const sp = spacingK() * weaveK();
-    const hazR = r * 3.6;
-    pg.save();
-    pg.globalCompositeOperation = mat.hazOp;
-    pg.globalAlpha = clamp((+ui.heat.value / 100) * mat.hazGain * sp * 0.3 * (0.6 + heat * 0.8), 0, 1);
-    pg.drawImage(sprites.haz, x - hazR, y - hazR, hazR * 2, hazR * 2);
-    pg.restore();
+  // lay one dab: patchy heat tint on the plate, molten metal into the height map, remember it as hot
+  function dab(x, y, r, heat, glow = true, ux = torch.ux, uy = torch.uy, ridge = 0) {
+    const n = noiseAt(x, y);
+    const hazR = r * 3.6 * (0.85 + n * 0.3);
+    bg.save();
+    bg.globalCompositeOperation = mat.hazOp;
+    bg.globalAlpha = clamp((+ui.heat.value / 100) * mat.hazGain * STEP * 0.3 * (0.6 + heat * 0.8) * (0.25 + n * 1.5), 0, 1);
+    bg.drawImage(sprites.haz[clamp((n * 3) | 0, 0, 2)], x - hazR, y - hazR, hazR * 2, hazR * 2);
+    bg.restore();
 
-    const k = r / (S * 0.4);
-    const spr = sprites.bead[Math.round(clamp(heat, 0, 1) * (TINTS - 1))];
-    pg.drawImage(spr, x - S / 2 * k, y - S / 2 * k, S * k, S * k);
+    deposit(x, y, r, heat, ux, uy, ridge);
+    markDirty(x - hazR - 4 * K, y - hazR - 4 * K, x + hazR + 4 * K, y + hazR + 4 * K);
 
     if (glow) {
       hot.push({ x, y, r, t: performance.now() });
@@ -267,20 +389,30 @@
     return [Math.cos(a) * r * 0.9, Math.sin(a) * r * 1.0];
   }
 
-  // move the torch in a straight line to (x, y), laying dabs every spacing
+  // move the torch in a straight line to (x, y), laying dabs every step.
+  // A real hand drifts a little, the width breathes, and a jerk throws the bead aside (torch.kink).
   function layTo(x, y, opts) {
     const dx = x - torch.x, dy = y - torch.y, d = Math.hypot(dx, dy);
     if (d < 1e-6) return;
     const ux = dx / d, uy = dy / d;
+    const step = Math.max(0.6, opts.r * STEP * weaveK());
     let pos = torch.carry;
     while (pos <= d) {
       const px = torch.x + ux * pos, py = torch.y + uy * pos;
       const travel = torch.travel + pos;
-      const r = opts.r * (0.95 + Math.random() * 0.1);
-      const [oa, oc] = weaveOffset(travel, opts.r);
-      const jx = (Math.random() - 0.5) * r * 0.12, jy = (Math.random() - 0.5) * r * 0.12;
-      dab(px + ux * oa - uy * oc + jx, py + uy * oa + ux * oc + jy, r, opts.heat + (Math.random() - 0.5) * 0.12, opts.glow);
-      pos += Math.max(0.6, opts.r * spacingK() * weaveK());
+      if (Math.random() < (opts.auto ? 0.004 : 0.002)) torch.kink += (Math.random() - 0.5) * opts.r * 0.9;
+      torch.kink *= Math.exp(-step / (opts.r * 2.5));
+      const wander = (noise1(travel / (opts.r * 7)) - 0.5) * opts.r * 0.4;
+      const r = opts.r * (1 + (noise1(travel / (opts.r * 3) + 97) - 0.5) * 0.3) * (1 - Math.min(0.3, Math.abs(torch.kink) / opts.r * 0.3));
+      const [oa, oc0] = weaveOffset(travel, opts.r);
+      const oc = oc0 + wander + torch.kink;
+      let ridge = 0;
+      if (travel >= torch.nextRidge) {
+        ridge = 0.7 + Math.random() * 0.6;
+        torch.nextRidge = travel + opts.r * rippleK() * (0.8 + Math.random() * 0.4);
+      }
+      dab(px + ux * oa - uy * oc, py + uy * oa + ux * oc, r, opts.heat + (Math.random() - 0.5) * 0.1, opts.glow, ux, uy, ridge);
+      pos += step;
     }
     torch.carry = pos - d;
     torch.travel += d;
@@ -324,8 +456,7 @@
       if (s.life >= s.max) {
         // a drop that lands on the plate and sticks: spatter
         if (Math.random() < spat && s.x > 0 && s.y > 0 && s.x < W && s.y < H) {
-          const r = (1.2 + Math.random() * 2.6) * K;
-          pg.drawImage(sprites.spatter, s.x - r * 1.7, s.y - r * 1.7, r * 3.4, r * 3.4);
+          blob(s.x, s.y, (1.2 + Math.random() * 2.6) * K);
         }
         sparks.splice(i, 1);
       }
@@ -418,17 +549,19 @@
   // ---------------------------------------------------------------- undo
   function pushUndo() {
     const c = makeCanvas(W, H);
-    c.getContext('2d').drawImage(plate, 0, 0);
-    undo.push(c);
-    if (undo.length > 8) undo.shift();
+    c.getContext('2d').drawImage(bgc, 0, 0);
+    undo.push({ c, hm: hm.slice(), tm: tm.slice() });
+    if (undo.length > 6) undo.shift();
   }
   function doUndo() {
     if (job || torch.on) return;
-    const c = undo.pop();
-    if (!c || c.width !== W || c.height !== H) return;
-    pg.globalCompositeOperation = 'source-over';
-    pg.drawImage(c, 0, 0);
+    const u = undo.pop();
+    if (!u || u.c.width !== W || u.c.height !== H) return;
+    bg.globalCompositeOperation = 'source-over';
+    bg.drawImage(u.c, 0, 0);
+    hm.set(u.hm); tm.set(u.tm);
     hot = [];
+    renderAll();
   }
 
   // ---------------------------------------------------------------- pointer
@@ -445,7 +578,7 @@
     stage.setPointerCapture(e.pointerId);
     pushUndo();
     const [x, y] = toCanvas(e);
-    Object.assign(torch, { on: true, auto: false, x, y, carry: 0, travel: 0, speed: 0, vx: 0, vy: 0, dwell: 0, r: baseR() * 1.1 });
+    Object.assign(torch, { on: true, auto: false, x, y, carry: 0, travel: 0, nextRidge: 0, kink: 0, speed: 0, vx: 0, vy: 0, dwell: 0, r: baseR() * 1.1 });
     lastT = torch.lastMove = performance.now();
     dab(x, y, torch.r, 0.8);
     e.preventDefault();
@@ -460,6 +593,13 @@
       const d = Math.hypot(x - torch.x, y - torch.y);
       if (d < 0.5) continue;
       const sp = d / dt;
+      // a sharp change of the hand's velocity throws the bead off its line for a moment
+      const nvx = (x - torch.x) / dt, nvy = (y - torch.y) / dt;
+      const jerk = Math.hypot(nvx - torch.vx, nvy - torch.vy), lim = 2200 * K;
+      if (jerk > lim && torch.travel > baseR() * 2) {
+        const turn = Math.sign(torch.vx * nvy - torch.vy * nvx) || (Math.random() < 0.5 ? -1 : 1);
+        torch.kink -= turn * Math.min(1, (jerk - lim) / (4000 * K)) * baseR() * (0.6 + Math.random() * 0.6);
+      }
       torch.speed = lerp(torch.speed, Math.min(sp, 6000 * K), 0.2);
       torch.vx = lerp(torch.vx, (x - torch.x) / dt, 0.2); torch.vy = lerp(torch.vy, (y - torch.y) / dt, 0.2);
       torch.dwell = Math.max(0, torch.dwell - d / (baseR() * 6));
@@ -508,7 +648,7 @@
 
     let paths;
     if (seg.style === 'fill') {
-      paths = fillPaths(m, w, h, baseR() * A * 1.45);
+      paths = fillPaths(m, w, h, baseR() * A * 1.35);
     } else {
       let s = m;
       if (seg.style === 'outline') {
@@ -750,7 +890,7 @@
     stage.classList.add('busy');
   }
   const robotSpeed = () => lerp(120, 3200, Math.pow((+ui.speed.value - 1) / 99, 1.6)) * K;
-  const robotOpts = (glow) => ({ r: baseR(), heat: 0.35, glow });
+  const robotOpts = (glow) => ({ r: baseR(), heat: 0.35, glow, auto: true });
 
   // advance the robot by `dist` pixels; returns false when done
   function runJob(dist, glow) {
@@ -759,7 +899,7 @@
       if (!path) { endJob(); return false; }
       if (!job.started) {
         const [x, y] = path[0];
-        Object.assign(torch, { x, y, carry: 0, travel: 0, on: glow, auto: true, r: baseR() });
+        Object.assign(torch, { x, y, carry: 0, travel: 0, nextRidge: 0, kink: 0, on: glow, auto: true, r: baseR() });
         dab(x, y, baseR(), 0.6, glow);
         job.started = true; job.vi = 1;
       }
@@ -777,7 +917,7 @@
     }
     return !!job;
   }
-  function finishJob() { if (job) runJob(Infinity, false); }
+  function finishJob() { if (job) { runJob(Infinity, false); render(); } }
   function endJob() {
     job = null; torch.on = false; torch.auto = false;
     weldBtn.textContent = 'Weld text';
@@ -806,6 +946,7 @@
     }
     if (torch.on) emitSparks(dt);
     updateSparks(dt);
+    render();
     drawFx(now);
     updateSound();
     requestAnimationFrame(frame);
@@ -824,9 +965,12 @@
     if (keepUndo) pushUndo(); else undo = [];
     [W, H] = FORMATS[ui.format.value];
     K = Math.min(W, H) / 1080;
-    for (const c of [plate, fx]) { c.width = W; c.height = H; }
+    for (const c of [plate, fx, bgc]) { c.width = W; c.height = H; }
     hot = []; sparks = [];
-    paintPlate(pg);
+    hm = new Float32Array(W * H); tm = new Float32Array(W * H);
+    buildNoise();
+    paintPlate(bg);
+    renderAll();
     fitStage();
   }
 
@@ -896,5 +1040,5 @@
   requestAnimationFrame(frame);
 
   // for tests in the console
-  window.__weld = { torch, layTo, dab, textPaths, startJob, finishJob, get job() { return job; }, handOpts };
+  window.__weld = { torch, layTo, dab, render, textPaths, startJob, finishJob, get job() { return job; }, handOpts };
 })();
