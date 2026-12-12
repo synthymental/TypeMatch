@@ -133,6 +133,20 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
 - `window.__ride = {bike, engine, track, input, step, tune, state, letterHull, shape}`: call
   `step()` in a loop to test physics without rAF (the hidden browser pane throttles rAF).
 
+## weld (`weld/`) — welding torch on a metal plate
+
+`weld.js` (plain script, no libraries), loaded as `weld.js?v=N`: **bump `v` with every change**.
+Two canvases: `#plate` keeps what stays (metal, heat tint, cooled beads, spatter) and is the PNG;
+`#fx` is redrawn every frame (glowing hot dabs that cool over "Cooling time", arc light, sparks).
+A bead = overlapping round dabs (`dab()`, sprites per `MATERIALS` entry, 8 heat tints); each new
+dab covers the front of the last, so the visible rims are the ripples. Under each dab a heat-tint
+sprite is stamped with `multiply`. Hand: slow = wide and hot, holding still grows the puddle.
+Weave straight / zigzag / loops = offset across the travel. Text: drawn into a half-size mask,
+then bead = Zhang–Suen thinning → `trace()` → `prune()` spurs → `join()` → RDP + Chaikin;
+outline = the mask edge thinned the same way; fill = back-and-forth rows per letter. `order()`
+picks the nearest next stroke. Formats 4:5 / 1:1 / 9:16 / 16:9 / 3:4 (1500 × 2000); `K` scales
+sizes to the 1080 px basis. Undo keeps 8 copies of the plate. `window.__weld` for tests.
+
 ## Main page heading (`assets/heat-title.js`)
 
 `<h1 data-heat>playground</h1>` is redrawn by WebGL (no libraries): a hot blob sweeps over it once,

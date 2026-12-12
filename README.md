@@ -15,6 +15,7 @@ and creative-coding experiments, served by GitHub Pages straight from the `main`
 | [/HMF.js/](https://synthymental.com/HMF.js/) | `HMF.js/` | **Heavy Mental Font** — animated "coral" type |
 | [/racimg](https://synthymental.com/racimg) | `racimg/` | **racimg** — drive an image with WASD or by tilting the phone, it leaves a trail; wraps around the screen edges (formerly IMGracing) |
 | [/flexit](https://synthymental.com/flexit) | `flexit/` | **flex it** — Perlin-noise flexible grid for text (5 fonts), images and the camera, PNG / video export |
+| [/weld](https://synthymental.com/weld/) | `weld/` | **weld** — draw with a welding torch on a metal plate (rippled beads, heat tint, sparks, spatter); the robot welds typed text as a bead, an outline or a fill; PNG export |
 | [/ride](https://synthymental.com/ride/) | `ride/` | **ride** — motorbike trial game: the bike and the rider are made of letters; random tracks, custom wheels / arms / legs / letters, touch buttons on phones (matter.js) |
 | [/about](https://synthymental.com/about) | `about/` | About page |
 
@@ -25,7 +26,7 @@ index.html          main page
 signal.html, 3.png  Signal — kept at the root on purpose; never change its processing code
                     (Web Worker "workerCode", prepareImageSource, the draw() pipeline)
 favicon.png         site icon (also used by Signal)
-pewpew/  walk/  ride/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
+pewpew/  walk/  ride/  weld/  HMF.js/  racimg/  flexit/  about/   one folder per live tool
 assets/ui.css       shared UI styles (dark panels, pill sliders/buttons) — based on Signal
 assets/ui.js        paints the slider fill for ui.css
 assets/heat-title.js  WebGL "heat" effect of the main page heading (sweeps in once, then follows the pointer)
@@ -54,7 +55,7 @@ Building blocks: `.top-links` (← Back / synthymental), `.content` > `.sidebar`
 `.controls-block` panels, `.control-group` with a label and `input[type=range]`, `.segmented`,
 `.button-row` / `.button` (`.primary`, `.active`), `.text-input`, `.select`, `.color-row`, `.check`,
 `.hint`, `.footer`, and `details.advanced` for a collapsible "Advanced" panel.
-Used by flex it, racimg, pewpew and heavy mental font. Signal keeps its own inline copy.
+Used by flex it, weld, racimg, pewpew and heavy mental font. Signal keeps its own inline copy.
 `walk` is a full-screen camera app and has its own inline styles.
 
 ### walk

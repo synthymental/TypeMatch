@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-95ZZ9CX443"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-95ZZ9CX443');
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>weld — synthymental</title>
+  <meta name="description" content="Draw with a welding torch on a metal plate: rippled beads, heat tint, sparks and spatter. Weld letters and posters, save them as PNG. By synthymental.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="synthymental">
+  <meta property="og:title" content="weld — draw letters with a welding torch">
+  <meta property="og:description" content="Draw with a welding torch on a metal plate: rippled beads, heat tint, sparks and spatter. Weld letters and posters.">
+  <meta property="og:url" content="https://synthymental.com/weld/">
+  <meta property="og:image" content="https://synthymental.com/assets/previews/preview-weld.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="../favicon.png" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=Bebas+Neue&family=Pacifico&family=Space+Mono:wght@700&family=Playfair+Display:wght@800&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../assets/ui.css">
+  <style>
+    .canvas-area { aspect-ratio: auto; height: calc(100vh - 150px); min-height: 420px; background: #0a0a0a; }
+    .stage { position: relative; touch-action: none; cursor: crosshair; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8); }
+    .stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; max-height: none; }
+    .stage.busy { cursor: progress; }
+    #fx { pointer-events: none; }
+    .button-row.tight { margin-top: 0; }
+    @media (max-width: 800px) {
+      .canvas-area { height: 46vh; min-height: 0; max-height: 46vh; }
+    }
+  </style>
+  <script src="../assets/ui.js" defer></script>
+  <script src="weld.js?v=1" defer></script>
+</head>
+<body>
+  <div class="top-links">
+    <a href="https://synthymental.com/">← Back</a>
+    <a href="https://synthymental.com/">synthymental</a>
+  </div>
+
+  <div class="content">
+    <div class="sidebar">
+
+      <div class="controls-block">
+        <h2>weld</h2>
+        <div class="control-group">
+          <label for="material">Metal</label>
+          <select id="material" class="select">
+            <option value="steel">Mild steel — brushed</option>
+            <option value="stainless">Stainless — rainbow tint</option>
+            <option value="mill">Black steel — mill scale</option>
+            <option value="rust">Rusty plate</option>
+            <option value="alu">Aluminium</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="format">Format</label>
+          <select id="format" class="select">
+            <option value="4:5">4:5 — 1080 × 1350</option>
+            <option value="1:1">1:1 — 1080 × 1080</option>
+            <option value="9:16">9:16 — 1080 × 1920</option>
+            <option value="16:9">16:9 — 1920 × 1080</option>
+            <option value="3:4">3:4 poster — 1500 × 2000</option>
+          </select>
+        </div>
+        <div class="control-group"><label for="width">Bead width <span id="widthVal"></span></label><input type="range" id="width" min="4" max="60" value="22" step="1"></div>
+        <div class="control-group"><label for="ripple">Ripples <span id="rippleVal"></span></label><input type="range" id="ripple" min="1" max="100" value="45" step="1"></div>
+        <div class="control-group">
+          <label>Weave</label>
+          <div class="segmented" id="weave">
+            <button data-value="straight" class="active">Straight</button>
+            <button data-value="zigzag">Zigzag</button>
+            <button data-value="loops">Loops</button>
+          </div>
+        </div>
+        <p class="hint">Draw on the plate with the mouse or a finger. Go slow for a fat hot bead, fast for a thin one.</p>
+      </div>
+
+      <!-- the robot welds typed text -->
+      <div class="controls-block">
+        <h3>weld text</h3>
+        <div class="control-group">
+          <textarea id="text" class="text-input" rows="2" spellcheck="false">WELD
+IT</textarea>
+        </div>
+        <div class="control-group">
+          <label for="font">Font</label>
+          <select id="font" class="select">
+            <option value="inter">Inter — sans</option>
+            <option value="bebas">Bebas Neue — condensed</option>
+            <option value="script">Pacifico — script</option>
+            <option value="mono">Space Mono — mono</option>
+            <option value="serif">Playfair Display — serif</option>
+            <option value="black">UnifrakturMaguntia — blackletter</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Style</label>
+          <div class="segmented" id="style">
+            <button data-value="bead" class="active">Bead</button>
+            <button data-value="outline">Outline</button>
+            <button data-value="fill">Fill</button>
+          </div>
+        </div>
+        <div class="control-group"><label for="size">Size <span id="sizeVal"></span></label><input type="range" id="size" min="20" max="100" value="85" step="1"></div>
+        <div class="control-group"><label for="speed">Robot speed <span id="speedVal"></span></label><input type="range" id="speed" min="1" max="100" value="40" step="1"></div>
+        <div class="button-row">
+          <button id="weldBtn" class="primary">Weld text</button>
+        </div>
+      </div>
+
+      <div class="controls-block">
+        <div class="button-row tight">
+          <button id="undoBtn">Undo</button>
+          <button id="clearBtn">New plate</button>
+          <button id="soundBtn">Sound off</button>
+        </div>
+        <div class="button-row">
+          <button id="saveBtn" class="primary">Save PNG</button>
+        </div>
+        <p class="hint">Z — undo · S — sound</p>
+      </div>
+
+      <details class="controls-block advanced">
+        <summary>Advanced</summary>
+        <div class="advanced-body">
+          <div class="control-group"><label for="heat">Heat tint <span id="heatVal"></span></label><input type="range" id="heat" min="0" max="100" value="55" step="1"></div>
+          <div class="control-group"><label for="sparks">Sparks <span id="sparksVal"></span></label><input type="range" id="sparks" min="0" max="100" value="50" step="1"></div>
+          <div class="control-group"><label for="cool">Cooling time <span id="coolVal"></span></label><input type="range" id="cool" min="2" max="40" value="14" step="1"></div>
+          <label class="check"><input type="checkbox" id="spatter" checked> Spatter</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="canvas-area" id="area">
+      <div class="stage" id="stage">
+        <canvas id="plate"></canvas>
+        <canvas id="fx"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <a href="https://www.instagram.com/synthymental/" target="_blank">Any feedback? Share it with me on Instagram @synthymental. Enjoy!</a>
+    <br>
+    <a href="https://ko-fi.com/synthymental" target="_blank">buy me a coffee &lt;3</a>
+  </footer>
+</body>
+</html>
