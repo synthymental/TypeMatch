@@ -133,24 +133,8 @@ clamped to ±0.3 of the half screen) so a fast bike with big wheels cannot leave
 - `window.__ride = {bike, engine, track, input, step, tune, state, letterHull, shape}`: call
   `step()` in a loop to test physics without rAF (the hidden browser pane throttles rAF).
 
-## weld (`weld/`) — welding torch on a metal plate
-
-`weld.js` (plain script, no libraries), loaded as `weld.js?v=N`: **bump `v` with every change**.
-Two canvases: `#plate` keeps what stays (metal, heat tint, cooled beads, spatter) and is the PNG;
-`#fx` is redrawn every frame (glowing hot dabs that cool over "Cooling time", arc light, sparks).
-The weld is a HEIGHT MAP (owner's wish: beads must fuse, not look like stacked circles):
-`deposit()` melts what is under the pool (local smoothing), adds a dome with a smooth union
-(crossing beads fuse with a fillet) and, every `rippleK()` × r of travel, a ripple arc behind the
-pool. `render()` lights `hm` (normals, specular, valley darkening, contact shadow) over `bg`
-(metal + heat tint) in the dirty rectangle only. `tm` = heat per pixel, `nm` = fixed noise:
-oxide colour patches on the bead (`lut`) and patchy heat tint (3 haz sprites, alpha by noise).
-Hand drift (`noise1`), breathing width and `torch.kink`: a jerk of the hand (or a rare random
-one) throws the bead aside and it drifts back. Spatter = tiny domes (`blob()`).
-Weave straight / zigzag / loops = offset across the travel. Text: drawn into a half-size mask,
-then bead = Zhang–Suen thinning → `trace()` → `prune()` spurs → `join()` → RDP + Chaikin;
-outline = the mask edge thinned the same way; fill = back-and-forth rows per letter. `order()`
-picks the nearest next stroke. Formats 4:5 / 1:1 / 9:16 / 16:9 / 3:4 (1500 × 2000); `K` scales
-sizes to the 1080 px basis. Undo keeps 6 copies (bg + hm + tm). `window.__weld` for tests.
+## weld — taken off the site (Dec 2026)
+The owner took `weld/` off the site while a new version is drafted elsewhere; it comes back only when the owner says so. The old code is in git history (commit 9cd3497).
 
 ## Main page heading (`assets/heat-title.js`)
 
